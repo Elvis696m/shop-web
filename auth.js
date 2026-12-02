@@ -1,226 +1,107 @@
-"use strict";
+(() => {
+  'use strict';
+  const TOKEN_KEY = 'shopWebAccessToken';
+  const $ = id => document.getElementById(id);
+  const screen = $('authScreen');
+  const message = $('authMessage');
+  const loginForm = $('loginForm');
+  const registerForm = $('registerForm');
+  if (!screen || !window.ShopWebCloud) return;
 
-// ==========================================
-// SHOPWEB AUTHENTICATION
-// ==========================================
-
-const API_URL = "https://shopweb-api-biut.onrender.com";
-const TOKEN_KEY = "shopWebAccessToken";
-
-const authScreen = document.querySelector("#authScreen");
-
-const loginForm = document.querySelector("#loginForm");
-const registerForm = document.querySelector("#registerForm");
-
-const loginMessage = document.querySelector("#loginMessage");
-const registerMessage = document.querySelector("#registerMessage");
-
-
-// ==========================================
-// SWITCH BETWEEN LOGIN AND REGISTRATION
-// ==========================================
-
-document.querySelector("#showRegister").addEventListener("click", () => {
-    loginForm.hidden = true;
-    registerForm.hidden = false;
-
-    loginMessage.textContent = "";
-});
-
-document.querySelector("#showLogin").addEventListener("click", () => {
-    registerForm.hidden = true;
-    loginForm.hidden = false;
-
-    registerMessage.textContent = "";
-});
-
-
-// ==========================================
-// API REQUEST HELPER
-// ==========================================
-
-async function apiRequest(endpoint, options = {}) {
-
-    const response = await fetch(`${API_URL}${endpoint}`, {
-        ...options,
-        headers: {
-            "Content-Type": "application/json",
-            ...options.headers
-        }
-    });
-
-    const data = await response.json().catch(() => ({}));
-
-    if (!response.ok) {
-        throw new Error(
-            data.error || data.message || "Something went wrong."
-        );
-    }
-
-    return data;
-}
-
-
-// ==========================================
-// SHOW DASHBOARD
-// ==========================================
-
-function showDashboard() {
-
-    authScreen.hidden = true;
-
-    document.body.classList.remove("auth-locked");
-
-}
-
-
-// ==========================================
-// SHOW LOGIN SCREEN
-// ==========================================
-
-function showLoginScreen() {
-
-    sessionStorage.removeItem(TOKEN_KEY);
-
-    authScreen.hidden = false;
-
-    document.body.classList.add("auth-locked");
-
-}
-
-
-// ==========================================
-// REGISTRATION
-// ==========================================
-
-registerForm.addEventListener("submit", async event => {
-
-    event.preventDefault();
-
-    registerMessage.textContent = "Creating your account...";
-
-    const accountDetails = {
-
-        fullName: document.querySelector("#registerName").value.trim(),
-
-        email: document.querySelector("#registerEmail").value.trim(),
-
-        businessName: document.querySelector("#registerBusiness").value.trim(),
-
-        password: document.querySelector("#registerPassword").value
-
-    };
-
+  function setMessage(text, success = false) {
+    message.textContent = text;
+    message.classList.toggle('success', success);
+  }
+  function setMode(mode) {
+    const login = mode === 'login';
+    loginForm.classList.toggle('hidden', !login);
+    registerForm.classList.toggle('hidden', login);
+    $('showLoginBtn').classList.toggle('active', login);
+    $('showRegisterBtn').classList.toggle('active', !login);
+    $('showLoginBtn').setAttribute('aria-selected', String(login));
+    $('showRegisterBtn').setAttribute('aria-selected', String(!login));
+    $('authTitle').textContent = login ? 'Welcome back' : 'Create your ShopWeb account';
+    $('authLogoutBtn').classList.add('hidden');
+    setMessage('');
+  }
+  function showApp() {
+    document.body.classList.remove('auth-required');
+    screen.classList.add('hidden');
+  }
+  function showAuth(text = '') {
+    document.body.classList.add('auth-required');
+    screen.classList.remove('hidden');
+    $('authLogoutBtn').classList.toggle('hidden', !localStorage.getItem(TOKEN_KEY));
+    if (text) setMessage(text);
+  }
+  function saveSession(payload) {
+    if (!payload?.accessToken) throw new Error('The server did not return an access token.');
+    localStorage.setItem(TOKEN_KEY, payload.accessToken);
+    localStorage.setItem('shopWebSession', JSON.stringify({ user: payload.user, business: payload.business, subscription: payload.subscription }));
+  }
+  function clearSession() {
+    localStorage.removeItem(TOKEN_KEY);
+    localStorage.removeItem('shopWebSession');
+    showAuth('You have been signed out.');
+    setMode('login');
+  }
+  async function submitAuth(form, endpoint, buildPayload) {
+    const button = form.querySelector('button[type="submit"]');
+    button.disabled = true;
+    button.textContent = 'Please wait…';
+    setMessage('Connecting to ShopWeb…');
     try {
-
-        const data = await apiRequest("/api/auth/register", {
-
-            method: "POST",
-
-            body: JSON.stringify(accountDetails)
-
-        });
-
-        if (!data.accessToken) {
-            throw new Error("Account created, but no access token was returned. Please sign in.");
-        }
-
-        sessionStorage.setItem(TOKEN_KEY, data.accessToken);
-
-        showDashboard();
-
-    } catch (error) {
-
-        registerMessage.textContent = error.message;
-
-    }
-
-});
-
-
-// ==========================================
-// LOGIN
-// ==========================================
-
-loginForm.addEventListener("submit", async event => {
-
-    event.preventDefault();
-
-    loginMessage.textContent = "Signing in...";
-
-    const credentials = {
-
-        email: document.querySelector("#loginEmail").value.trim(),
-
-        password: document.querySelector("#loginPassword").value
-
-    };
-
-    try {
-
-        const data = await apiRequest("/api/auth/login", {
-
-            method: "POST",
-
-            body: JSON.stringify(credentials)
-
-        });
-
-        if (!data.accessToken) {
-            throw new Error("No access token was returned.");
-        }
-
-        sessionStorage.setItem(TOKEN_KEY, data.accessToken);
-
-        showDashboard();
-
-    } catch (error) {
-
-        loginMessage.textContent = error.message;
-
-    }
-
-});
-
-
-// ==========================================
-// CHECK EXISTING LOGIN SESSION
-// ==========================================
-
-async function checkAuthentication() {
-
-    const token = sessionStorage.getItem(TOKEN_KEY);
-
-    if (!token) {
-        showLoginScreen();
+      const payload = await endpoint(buildPayload());
+      saveSession(payload);
+      if (payload.subscription?.status !== 'active') {
+        showAuth('Your account was created, but its subscription is currently pending. Shop records remain locked until the subscription is activated. The payment-provider integration is not yet configured.');
+        $('authLogoutBtn').classList.remove('hidden');
         return;
-    }
-
-    try {
-
-        await apiRequest("/api/me", {
-
-            method: "GET",
-
-            headers: {
-                Authorization: `Bearer ${token}`
-            }
-
-        });
-
-        showDashboard();
-
+      }
+      showApp();
+      window.location.reload();
     } catch (error) {
-
-        showLoginScreen();
-
+      setMessage(error.message || 'Could not authenticate. Please try again.');
+    } finally {
+      button.disabled = false;
+      button.textContent = form === loginForm ? 'Log in' : 'Create account';
     }
+  }
 
-}
+  $('showLoginBtn').addEventListener('click', () => setMode('login'));
+  $('showRegisterBtn').addEventListener('click', () => setMode('register'));
+  loginForm.addEventListener('submit', event => {
+    event.preventDefault();
+    submitAuth(loginForm, window.ShopWebCloud.login, () => ({ email: $('loginEmail').value.trim(), password: $('loginPassword').value }));
+  });
+  registerForm.addEventListener('submit', event => {
+    event.preventDefault();
+    submitAuth(registerForm, window.ShopWebCloud.register, () => ({ fullName: $('registerName').value.trim(), businessName: $('registerBusiness').value.trim(), email: $('registerEmail').value.trim(), password: $('registerPassword').value }));
+  });
+  $('logoutBtn')?.addEventListener('click', clearSession);
+  $('authLogoutBtn').addEventListener('click', clearSession);
 
-
-// ==========================================
-// START AUTHENTICATION
-// ==========================================
-
-checkAuthentication();
+  const token = window.ShopWebCloud.getToken();
+  if (!token) {
+    showAuth();
+    setMode('login');
+    return;
+  }
+  window.ShopWebCloud.me().then(profile => {
+    if (profile?.subscription?.status !== 'active') {
+      showAuth('Your ShopWeb subscription is not active yet. Contact the administrator to activate your account.');
+      $('authLogoutBtn').classList.remove('hidden');
+      return;
+    }
+    showApp();
+  }).catch(error => {
+    if (error.status === 401 || error.status === 422) {
+      localStorage.removeItem(TOKEN_KEY);
+      localStorage.removeItem('shopWebSession');
+      showAuth('Your session has expired. Please log in again.');
+    } else {
+      showAuth(error.message);
+    }
+    setMode('login');
+  });
+})();
