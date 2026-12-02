@@ -4,8 +4,7 @@
 */
 (() => {
   'use strict';
-
-  const API_BASE = String(window.SHOPWEB_API_BASE || 'http://127.0.0.1:5000').replace(/\/$/, '');
+   const API_BASE = String(window.SHOPWEB_API_BASE || 'https://shopweb-api-biut.onrender.com').replace(/\/$/, '');
   const TOKEN_KEYS = window.SHOPWEB_TOKEN_KEY
     ? [window.SHOPWEB_TOKEN_KEY]
     : ['shopWebAccessToken', 'shopweb_access_token', 'accessToken', 'access_token', 'token'];
