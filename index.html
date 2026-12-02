@@ -6,114 +6,46 @@
     <title>ShopWeb Management System</title>
     <link rel="stylesheet" href="style.css">
 </head>
-<body class="auth-locked"></body>
-<!-- AUTHENTICATION -->
-<section id="authScreen" class="auth-screen">
+<body class="auth-required">
+<section id="authScreen" class="auth-screen" aria-labelledby="authTitle">
     <div class="auth-card">
-
-        <div class="auth-brand">
-            <h1>ShopWeb</h1>
-            <p>Smarter control for your business.</p>
+        <div class="auth-brand">ShopWeb</div>
+        <h1 id="authTitle">Welcome back</h1>
+        <p class="auth-subtitle">Sign in to manage your shop.</p>
+        <div class="auth-tabs" role="tablist" aria-label="Account access">
+            <button type="button" id="showLoginBtn" class="auth-tab active" aria-selected="true">Log in</button>
+            <button type="button" id="showRegisterBtn" class="auth-tab" aria-selected="false">Create account</button>
         </div>
-
-        <!-- LOGIN FORM -->
-        <form id="loginForm">
-            <h2>Welcome back</h2>
-            <p>Sign in to manage your business.</p>
-
+        <form id="loginForm" class="auth-form">
             <label for="loginEmail">Email address</label>
-            <input
-                type="email"
-                id="loginEmail"
-                required
-                autocomplete="email"
-            >
-
+            <input id="loginEmail" type="email" autocomplete="username" required>
             <label for="loginPassword">Password</label>
-            <input
-                type="password"
-                id="loginPassword"
-                required
-                autocomplete="current-password"
-            >
-
-            <button type="submit" class="primary-btn">
-                Sign In
-            </button>
-
-            <p id="loginMessage" aria-live="polite"></p>
-
-            <p class="auth-switch">
-                New to ShopWeb?
-                <button type="button" id="showRegister">
-                    Create an account
-                </button>
-            </p>
+            <input id="loginPassword" type="password" autocomplete="current-password" required>
+            <button class="primary-btn auth-submit" type="submit">Log in</button>
         </form>
-
-        <!-- REGISTRATION FORM -->
-        <form id="registerForm" hidden>
-            <h2>Create your account</h2>
-            <p>Start managing your business with ShopWeb.</p>
-
-            <label for="registerName">Full name</label>
-            <input
-                type="text"
-                id="registerName"
-                required
-                maxlength="100"
-                autocomplete="name"
-            >
-
+        <form id="registerForm" class="auth-form hidden">
+            <label for="registerName">Your full name</label>
+            <input id="registerName" maxlength="120" autocomplete="name" required>
+            <label for="registerBusiness">Business / shop name</label>
+            <input id="registerBusiness" maxlength="160" required>
             <label for="registerEmail">Email address</label>
-            <input
-                type="email"
-                id="registerEmail"
-                required
-                autocomplete="email"
-            >
-
-            <label for="registerBusiness">Business name</label>
-            <input
-                type="text"
-                id="registerBusiness"
-                required
-                maxlength="120"
-            >
-
-            <label for="registerPassword">Password</label>
-            <input
-                type="password"
-                id="registerPassword"
-                required
-                minlength="10"
-                autocomplete="new-password"
-            >
-
-            <small>Use at least 10 characters.</small>
-
-            <button type="submit" class="primary-btn">
-                Create Account
-            </button>
-
-            <p id="registerMessage" aria-live="polite"></p>
-
-            <p class="auth-switch">
-                Already have an account?
-                <button type="button" id="showLogin">
-                    Sign in
-                </button>
-            </p>
+            <input id="registerEmail" type="email" maxlength="254" autocomplete="email" required>
+            <label for="registerPassword">Password (at least 10 characters)</label>
+            <input id="registerPassword" type="password" minlength="10" autocomplete="new-password" required>
+            <button class="primary-btn auth-submit" type="submit">Create account</button>
         </form>
-
+        <p id="authMessage" class="auth-message" role="status" aria-live="polite"></p>
+        <button type="button" id="authLogoutBtn" class="secondary-btn hidden">Sign out</button>
+        <p class="auth-footnote">Your account and shop records are stored on the ShopWeb server.</p>
     </div>
 </section>
+
 <header>
     <button id="menuBtn" aria-label="Toggle sidebar" aria-expanded="true">
         <span></span><span></span><span></span>
     </button>
     <h2>ShopWeb</h2>
-    <div class="header-right"><span id="headerShopName">My Shop</span><span class="admin-badge">ADMIN</span></div>
+    <div class="header-right"><span id="headerShopName">My Shop</span><span class="admin-badge">ADMIN</span><button id="logoutBtn" class="header-logout" type="button">Log out</button></div>
 </header>
 
 <div class="container">
@@ -123,12 +55,11 @@
             <a href="#pos">Point of Sale</a>
             <a href="#products">Products</a>
             <a href="#inventory">Inventory</a>
-            <!--<a href="#customers">Customers</a>-->
+            <a href="#customers">Customers</a>
             <a href="#employees">Employees</a>
             <a href="#expenses">Expenses</a>
             <a href="#reports">Reports</a>
             <a href="#settings">Settings</a>
-            <a href="#Help">Help Page</a>
         </nav>
         <div class="sidebar-footer">ShopWeb • Frontend prototype</div>
     </aside>
@@ -179,7 +110,7 @@
                     <div class="cart-total"><h3>Total Payable</h3><p id="cartTotal">KSh 0.00</p><button id="checkoutBtn" class="success-btn">Complete Sale</button><button id="clearCartBtn" class="secondary-btn">Clear Cart</button></div>
                 </div>
             </div>
-            <div class="panel section-gap"><h2>Recent Sales</h2><div class="table-container"><table><thead><tr><th>Sale ID</th><th>Date</th><th>Customer</th><th>Payment</th><th>Items</th><th>Revenue</th><th>COGS</th><th>Gross Profit</th></tr></thead><tbody id="salesHistoryBody"></tbody></table></div></div>
+            <div class="panel section-gap"><h2>Recent Sales</h2><div class="table-container"><table><thead><tr><th>Sale ID</th><th>Date</th><th>Customer</th><th>Payment</th><th>Items</th><th>Revenue</th><th>COGS</th><th>Gross Profit</th><th>Credit Collection</th></tr></thead><tbody id="salesHistoryBody"></tbody></table></div></div>
         </section>
 
         <!-- PRODUCTS -->
@@ -227,7 +158,8 @@
             <div class="panel section-gap"><h2>Stock Movement History</h2><div class="table-container"><table><thead><tr><th>Date</th><th>Product</th><th>Movement</th><th>Quantity</th><th>Unit Cost</th><th>Supplier / Note</th></tr></thead><tbody id="movementTableBody"></tbody></table></div></div>
         </section>
 
-       <section id="customers" class="page">
+        <!-- CUSTOMERS -->
+        <section id="customers" class="page">
             <div class="page-heading"><div><h1>Customer Management</h1><p>Keep customer contacts and review their purchases.</p></div></div>
             <form id="customerForm" class="panel form-grid">
                 <h2 class="full-width">Add Customer</h2>
@@ -238,7 +170,7 @@
                 <p id="customerMessage" class="full-width" aria-live="polite"></p>
             </form>
             <div class="toolbar section-gap"><input id="searchCustomer" type="search" placeholder="Search customers..."></div>
-            <div class="panel"><div class="table-container"><table><thead><tr><th>Name</th><th>Phone</th><th>Email</th><th>Number of Purchases</th><th>Total Spent</th><th>Action</th></tr></thead><tbody id="customerTableBody"></tbody></table></div></div>
+            <div class="panel"><div class="table-container"><table><thead><tr><th>Name</th><th>Phone</th><th>Email</th><th>Number of Purchases</th><th>Total Spent</th><th>Credit Due</th><th>Action</th></tr></thead><tbody id="customerTableBody"></tbody></table></div></div>
         </section>
 
         <!-- EMPLOYEES -->
@@ -308,11 +240,13 @@
                 <div class="form-buttons full-width"><button class="primary-btn" type="submit">Save Settings</button></div>
                 <p id="settingsMessage" class="full-width" aria-live="polite"></p>
             </form>
-            <div class="panel section-gap danger-zone"><h2>Prototype Data</h2><p class="muted">This prototype stores information in this browser only. Clearing browser storage can erase your records.</p><button id="backupDataBtn" class="secondary-btn">Download Data Backup</button></div>
+            <div class="panel section-gap danger-zone"><h2>Prototype Data</h2><p class="muted">ShopWeb cloud sync is being connected. Keep regular backups until cloud migration is fully verified.</p><button id="backupDataBtn" class="secondary-btn">Download Data Backup</button></div>
         </section>
     </main>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.8/dist/chart.umd.min.js"></script>
-<script src="index.js"></script>
+<script src="shopweb-cloud.js"></script>
 <script src="auth.js"></script>
+<script src="index.js"></script>
 </body>
+</html>
