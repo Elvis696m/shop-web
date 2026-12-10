@@ -537,6 +537,9 @@ body.auth-locked > .container {
     }
 
     #authScreen .auth-brand h1 {
+        #authScreen form[hidden] {
+    display: none !important;
+}
         font-size: 29px;
     }
 }
