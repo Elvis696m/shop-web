@@ -92,3 +92,21 @@ body.auth-required header,body.auth-required .container{display:none}
 .auth-message.success{color:#15803d}.auth-footnote{font-size:11px;color:#64748b;line-height:1.5;margin-top:20px}
 .header-logout{border:1px solid #64748b;background:transparent;color:#fff;border-radius:6px;padding:7px 10px;font-size:12px}
 @media(max-width:480px){.auth-card{padding:25px 20px}}
+/* FIX SHOPWEB LOGIN FORM LAYOUT */
+.auth-card label {
+    display: block;
+}
+
+.auth-card input {
+    display: block;
+    width: 100%;
+}
+
+.auth-card form > p {
+    line-height: 1.5;
+}
+
+.auth-card .primary-btn {
+    display: block;
+    width: 100%;
+}
