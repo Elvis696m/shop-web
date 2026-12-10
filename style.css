@@ -75,38 +75,469 @@ tr:last-child td{border-bottom:0}
 @media(max-width:750px){#appContent{padding:18px}#sideBar{width:190px}.product-summary,.report-grid{grid-template-columns:1fr}.two-column{grid-template-columns:1fr}.page-heading{align-items:flex-start;flex-direction:column}.form-grid{grid-template-columns:1fr}.full-width{grid-column:auto}.chart-header{align-items:flex-start;gap:12px;flex-direction:column}.toolbar{align-items:stretch;flex-direction:column}.toolbar input{max-width:none}}
 @media(max-width:480px){header{padding:0 15px}.header-right{font-size:11px}#appContent{padding:13px}.dashboard-cards{grid-template-columns:1fr}.card,.summary-card,.panel,.pos-panel{padding:16px}.page h1{font-size:22px}}
 
-/* Authentication */
-.auth-screen{display:none;min-height:100vh;align-items:center;justify-content:center;padding:24px;background:linear-gradient(135deg,#0f172a,#1e3a8a)}
-body.auth-required .auth-screen{display:flex}
-body.auth-required header,body.auth-required .container{display:none}
-.auth-card{width:min(100%,440px);background:#fff;border-radius:16px;padding:34px;box-shadow:0 24px 70px rgba(0,0,0,.22)}
-.auth-brand{font-size:15px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#2563eb;margin-bottom:24px}
-.auth-card h1{font-size:27px;margin-bottom:7px}.auth-subtitle{color:#64748b;font-size:14px;margin-bottom:22px}
-.auth-tabs{display:grid;grid-template-columns:1fr 1fr;background:#f1f5f9;padding:4px;border-radius:9px;margin-bottom:22px}
-.auth-tab{border:0;background:transparent;padding:10px;border-radius:7px;color:#475569;font-weight:700}
-.auth-tab.active{background:#fff;color:#1d4ed8;box-shadow:0 1px 4px rgba(15,23,42,.12)}
-.auth-form{display:grid;gap:9px}.auth-form label{font-size:13px;font-weight:700;margin-top:7px}
-.auth-form input{width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:7px;font:inherit}
-.auth-form input:focus{outline:2px solid #93c5fd;border-color:#2563eb}.auth-submit{margin-top:12px;width:100%;padding:13px}
-.auth-message{font-size:13px;line-height:1.6;margin-top:14px;color:#b91c1c;white-space:pre-line}
-.auth-message.success{color:#15803d}.auth-footnote{font-size:11px;color:#64748b;line-height:1.5;margin-top:20px}
-.header-logout{border:1px solid #64748b;background:transparent;color:#fff;border-radius:6px;padding:7px 10px;font-size:12px}
-@media(max-width:480px){.auth-card{padding:25px 20px}}
-/* FIX SHOPWEB LOGIN FORM LAYOUT */
+/* AUTHENTICATION SCREEN */
+
+.auth-screen {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    background: #f1f5f9;
+}
+
+.auth-card {
+    width: 100%;
+    max-width: 440px;
+    padding: 35px;
+    background: #ffffff;
+    border-radius: 16px;
+    box-shadow: 0 10px 35px rgba(0, 0, 0, 0.08);
+}
+
+.auth-brand {
+    text-align: center;
+    margin-bottom: 30px;
+}
+
+.auth-brand h1 {
+    color: #0f172a;
+    font-size: 30px;
+    margin-bottom: 6px;
+}
+
+.auth-brand p,
+.auth-card form > p {
+    color: #64748b;
+    font-size: 14px;
+}
+
+.auth-card h2 {
+    color: #0f172a;
+    margin-bottom: 8px;
+}
+
 .auth-card label {
     display: block;
+    margin: 18px 0 7px;
+    font-weight: 600;
+    font-size: 14px;
 }
 
 .auth-card input {
-    display: block;
     width: 100%;
+    padding: 13px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    outline: none;
+    font-size: 15px;
 }
 
-.auth-card form > p {
-    line-height: 1.5;
+.auth-card input:focus {
+    border-color: #2563eb;
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+}
+
+.auth-card small {
+    display: block;
+    margin-top: 7px;
+    color: #64748b;
 }
 
 .auth-card .primary-btn {
-    display: block;
+    width: 100%;
+    margin-top: 24px;
+    padding: 14px;
+    border: none;
+    border-radius: 8px;
+    background: #2563eb;
+    color: white;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.auth-card .primary-btn:hover {
+    background: #1d4ed8;
+}
+
+.auth-switch {
+    text-align: center;
+    margin-top: 22px;
+}
+
+.auth-switch button {
+    border: none;
+    background: none;
+    color: #2563eb;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+#loginMessage,
+#registerMessage {
+    margin-top: 12px;
+    font-size: 14px;
+}
+
+@media (max-width: 480px) {
+    .auth-card {
+        padding: 25px 20px;
+    }
+}
+/* HIDE SHOP DASHBOARD UNTIL AUTHENTICATED */
+
+.auth-locked > header,
+.auth-locked > .container {
+    display: none;
+}
+
+.auth-screen[hidden] {
+    display: none;
+}
+/* ==========================================
+   FINANCIAL KNOWLEDGE CENTRE
+========================================== */
+
+.finance-lesson-grid,
+.finance-calculator-grid {
+    display: grid;
+    grid-template-columns: repeat(
+        auto-fit,
+        minmax(min(100%, 280px), 1fr)
+    );
+    gap: 14px;
+    margin-top: 16px;
+}
+
+.finance-lesson {
+    padding: 16px;
+}
+
+.finance-lesson summary {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    cursor: pointer;
+    list-style: none;
+}
+
+.finance-lesson summary::-webkit-details-marker {
+    display: none;
+}
+
+.finance-lesson summary::after {
+    content: "+";
+    margin-left: auto;
+    font-size: 1.3rem;
+    font-weight: 700;
+}
+
+.finance-lesson[open] summary::after {
+    content: "−";
+}
+
+.finance-lesson p {
+    line-height: 1.6;
+    margin-top: 12px;
+}
+
+.finance-tag {
+    display: inline-block;
+    border-radius: 20px;
+    padding: 4px 9px;
+    background: #e8eefc;
+    color: #234b9b;
+    font-size: .75rem;
+    font-weight: 700;
+}
+
+.finance-formula,
+.finance-example {
+    border-left: 3px solid #2563eb;
+    padding: 10px 12px;
+    background: #f5f7fb;
+    border-radius: 5px;
+    margin-top: 12px;
+    line-height: 1.6;
+}
+
+.finance-calculator {
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 11px;
+}
+
+.finance-calculator h3 {
+    margin-bottom: 5px;
+}
+
+.finance-calculator label {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: .9rem;
+}
+
+.finance-calculator input,
+#financeSearch {
+    min-height: 42px;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    padding: 9px 11px;
+    font: inherit;
     width: 100%;
 }
+
+.finance-result {
+    background: #f0fdf4;
+    border: 1px solid #bbf7d0;
+    border-radius: 7px;
+    padding: 11px;
+    line-height: 1.5;
+    min-height: 48px;
+    overflow-wrap: anywhere;
+}
+
+.finance-record-summary {
+    display: grid;
+    grid-template-columns: repeat(
+        auto-fit,
+        minmax(160px, 1fr)
+    );
+    gap: 12px;
+    margin-top: 15px;
+}
+
+.finance-record-summary > div {
+    padding: 14px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+}
+
+.finance-record-summary strong {
+    font-size: 1.1rem;
+    overflow-wrap: anywhere;
+}
+
+.finance-filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 12px;
+}
+
+@media (max-width: 600px) {
+    .finance-lesson summary {
+        flex-wrap: wrap;
+    }
+}
+
+/* =====================================================
+   SHOPWEB AUTH SCREEN — FINAL LAYOUT OVERRIDES
+   Keep this block at the very bottom of style.css.
+===================================================== */
+
+/* The login screen must remain visible while signed out. */
+body.auth-locked #authScreen.auth-screen {
+    display: flex !important;
+    visibility: visible;
+    opacity: 1;
+    position: relative;
+    width: 100%;
+    min-height: 100vh;
+    align-items: center;
+    justify-content: center;
+    padding: 32px 20px;
+    background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%);
+}
+
+/* A hidden attribute is still respected when switching auth forms. */
+#authScreen[hidden],
+#authScreen.auth-screen[hidden] {
+    display: none !important;
+}
+
+#authScreen .auth-card {
+    display: block;
+    width: min(100%, 440px);
+    max-width: 440px;
+    margin: auto;
+    padding: 36px;
+    background: #fff;
+    border: 1px solid rgba(226, 232, 240, 0.9);
+    border-radius: 18px;
+    box-shadow: 0 24px 70px rgba(2, 6, 23, 0.28);
+}
+
+#authScreen .auth-brand {
+    display: block;
+    text-align: center;
+    margin: 0 0 30px;
+}
+
+#authScreen .auth-brand h1 {
+    margin: 0 0 7px;
+    color: #0f172a;
+    font-size: 32px;
+    line-height: 1.2;
+    letter-spacing: -0.7px;
+}
+
+#authScreen .auth-brand p {
+    margin: 0;
+    color: #64748b;
+    font-size: 14px;
+    line-height: 1.5;
+}
+
+#authScreen form {
+    display: block;
+    width: 100%;
+    margin: 0;
+}
+
+#authScreen form[hidden] {
+    display: none !important;
+}
+
+#authScreen form h2 {
+    margin: 0 0 8px;
+    color: #0f172a;
+    font-size: 23px;
+    line-height: 1.3;
+}
+
+#authScreen form > p:not(.auth-switch) {
+    margin: 0 0 18px;
+    color: #64748b;
+    font-size: 14px;
+    line-height: 1.6;
+}
+
+#authScreen label {
+    display: block !important;
+    width: 100%;
+    margin: 17px 0 7px;
+    color: #334155;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.4;
+}
+
+#authScreen input {
+    display: block !important;
+    width: 100% !important;
+    max-width: none !important;
+    min-width: 0;
+    min-height: 46px;
+    margin: 0;
+    padding: 12px 14px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    background: #fff;
+    color: #0f172a;
+    font: inherit;
+    font-size: 15px;
+    line-height: 1.4;
+}
+
+#authScreen input:focus {
+    outline: none;
+    border-color: #2563eb;
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.13);
+}
+
+#authScreen small {
+    display: block;
+    margin-top: 7px;
+    color: #64748b;
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+#authScreen button.primary-btn {
+    display: block !important;
+    width: 100% !important;
+    min-height: 48px;
+    margin: 23px 0 0;
+    padding: 13px 16px;
+    border: 0;
+    border-radius: 8px;
+    background: #2563eb;
+    color: #fff;
+    font-size: 15px;
+    font-weight: 700;
+    line-height: 1.4;
+    text-align: center;
+}
+
+#authScreen button.primary-btn:hover {
+    background: #1d4ed8;
+}
+
+#authScreen #loginMessage,
+#authScreen #registerMessage,
+#authScreen #forgotPasswordMessage,
+#authScreen #resetPasswordMessage {
+    display: block;
+    min-height: 0;
+    margin: 10px 0 0;
+    font-size: 13px;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+
+#authScreen .auth-switch {
+    display: block;
+    margin: 19px 0 0;
+    color: #64748b;
+    font-size: 13px;
+    line-height: 1.6;
+    text-align: center;
+}
+
+#authScreen .auth-switch button {
+    display: inline;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: #2563eb;
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+#authScreen .auth-switch button:hover {
+    color: #1d4ed8;
+    text-decoration: underline;
+}
+
+/* Do not let dashboard hiding rules affect the authentication section. */
+body.auth-locked > header,
+body.auth-locked > .container {
+    display: none !important;
+}
+
+@media (max-width: 520px) {
+    body.auth-locked #authScreen.auth-screen {
+        padding: 20px 14px;
+    }
+
+    #authScreen .auth-card {
+        padding: 28px 22px;
+        border-radius: 14px;
+    }
+
+    #authScreen .auth-brand h1 {
+        font-size: 29px;
+    }
+}
+
