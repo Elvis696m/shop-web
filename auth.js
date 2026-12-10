@@ -11,7 +11,9 @@ const authScreen = document.querySelector("#authScreen");
 
 const loginForm = document.querySelector("#loginForm");
 const registerForm = document.querySelector("#registerForm");
-
+const forgotPasswordForm = document.querySelector("#forgotPasswordForm");
+const forgotPasswordEmail = document.querySelector("#forgotPasswordEmail");
+const forgotPasswordMessage = document.querySelector("#forgotPasswordMessage");
 const loginMessage = document.querySelector("#loginMessage");
 const registerMessage = document.querySelector("#registerMessage");
 
@@ -33,7 +35,20 @@ document.querySelector("#showLogin").addEventListener("click", () => {
 
     registerMessage.textContent = "";
 });
+document.querySelector("#showForgotPassword").addEventListener("click", () => {
+    loginForm.hidden = true;
+    registerForm.hidden = true;
+    forgotPasswordForm.hidden = false;
 
+    forgotPasswordEmail.value = document.querySelector("#loginEmail").value.trim();
+    loginMessage.textContent = "";
+    forgotPasswordMessage.textContent = "";
+});
+
+document.querySelector("#backToLogin").addEventListener("click", () => {
+    forgotPasswordForm.hidden = true;
+    loginForm.hidden = false;
+});
 
 // ==========================================
 // API REQUEST HELPER
