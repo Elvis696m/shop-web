@@ -54,7 +54,22 @@
                 </button>
             </p>
         </form>
+<!-- FORGOT PASSWORD FORM -->
+<form id="forgotPasswordForm" hidden>
+    <h2>Forgot your password?</h2>
+    <p>Enter your registered email to receive a reset code.</p>
 
+    <label for="forgotPasswordEmail">Email address</label>
+    <input type="email" id="forgotPasswordEmail" required>
+
+    <button type="submit" class="primary-btn">Send Reset Code</button>
+
+    <p id="forgotPasswordMessage" aria-live="polite"></p>
+
+    <p class="auth-switch">
+        <button type="button" id="backToLogin">Back to sign in</button>
+    </p>
+</form>
         <!-- REGISTRATION FORM -->
         <form id="registerForm" hidden>
             <h2>Create your account</h2>
