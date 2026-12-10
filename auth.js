@@ -49,7 +49,33 @@ document.querySelector("#backToLogin").addEventListener("click", () => {
     forgotPasswordForm.hidden = true;
     loginForm.hidden = false;
 });
+// ==========================================
+// REQUEST PASSWORD RESET CODE
+// ==========================================
 
+forgotPasswordForm.addEventListener("submit", async event => {
+    event.preventDefault();
+
+    const submitButton = forgotPasswordForm.querySelector('button[type="submit"]');
+    const email = forgotPasswordEmail.value.trim();
+
+    submitButton.disabled = true;
+    forgotPasswordMessage.textContent = "Requesting your reset code...";
+
+    try {
+        const data = await apiRequest("/api/auth/forgot-password", {
+            method: "POST",
+            body: JSON.stringify({ email })
+        });
+
+        forgotPasswordMessage.textContent =
+            data.message || "If an account exists for that email, a reset code has been sent.";
+    } catch (error) {
+        forgotPasswordMessage.textContent = error.message;
+    } finally {
+        submitButton.disabled = false;
+    }
+});
 // ==========================================
 // API REQUEST HELPER
 // ==========================================
