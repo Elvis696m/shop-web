@@ -537,10 +537,134 @@ body.auth-locked > .container {
     }
 
     #authScreen .auth-brand h1 {
-        #authScreen form[hidden] {
-    display: none !important;
-}
         font-size: 29px;
     }
 }
 
+
+/* ==========================================
+   PRODUCT INTELLIGENCE
+========================================== */
+
+.product-intelligence-section {
+    min-width: 0;
+}
+
+.pi-heading {
+    margin-bottom: 16px;
+}
+
+.pi-heading h2 {
+    font-size: 21px;
+    margin-bottom: 5px;
+}
+
+.pi-leader-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 14px;
+}
+
+.pi-leader-card h3 {
+    color: var(--muted);
+    font-size: 13px;
+    margin-bottom: 13px;
+}
+
+.pi-leader-value {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+}
+
+.pi-leader-value strong {
+    font-size: 16px;
+    overflow-wrap: anywhere;
+}
+
+.pi-leader-value span,
+.pi-empty {
+    color: var(--muted);
+    font-size: 12px;
+}
+
+.pi-leader-count {
+    font-size: 27px;
+    font-weight: 700;
+}
+
+.pi-table {
+    min-width: 1120px;
+}
+
+.pi-table td {
+    white-space: normal;
+    vertical-align: top;
+}
+
+.pi-badge {
+    display: inline-block;
+    padding: 5px 9px;
+    border-radius: 20px;
+    font-size: 11px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.pi-high {
+    color: #166534;
+    background: #dcfce7;
+}
+
+.pi-moderate {
+    color: #92400e;
+    background: #fef3c7;
+}
+
+.pi-low {
+    color: #991b1b;
+    background: #fee2e2;
+}
+
+.pi-confidence {
+    display: block;
+    margin-top: 6px;
+    color: var(--muted);
+    font-size: 10px;
+    line-height: 1.4;
+}
+
+.pi-guidance {
+    min-width: 260px;
+    max-width: 360px;
+    line-height: 1.5;
+}
+
+.pi-note {
+    margin-top: 12px;
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.6;
+}
+
+#refreshProductIntelligenceBtn:disabled {
+    opacity: .6;
+    cursor: wait;
+}
+
+@media (max-width: 1050px) {
+    .pi-leader-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 520px) {
+    .pi-leader-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .pi-heading {
+        align-items: flex-start;
+    }
+}
