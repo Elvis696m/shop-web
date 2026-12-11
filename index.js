@@ -248,7 +248,10 @@ function refreshPage(id) {
 
         expenses: renderExpenses,
 
-        reports: runReport,
+        reports: () => {
+            runReport();
+            loadProductIntelligence();
+        },
 
         settings: loadSettingsForm,
 
@@ -1788,6 +1791,121 @@ $("#allTimeReportBtn").addEventListener("click", () => {
 
 
 // ==========================================
+// 11A. PRODUCT INTELLIGENCE
+// ==========================================
+
+let productIntelligenceRequest = 0;
+
+function renderProductLeader(elementId, product, metricLabel, metricValue) {
+    const element = $(`#${elementId}`);
+    if (!element) return;
+
+    if (!product) {
+        element.innerHTML = `<span class="pi-empty">No sales recorded this month.</span>`;
+        return;
+    }
+
+    element.innerHTML = `
+        <strong>${safe(product.name)}</strong>
+        <span>${safe(metricLabel)}: ${safe(metricValue)}</span>
+    `;
+}
+
+function renderProductIntelligence(data) {
+    const period = data.period || {};
+    const month = data.month || {};
+    const periodLabel = `${period.start || "—"} to ${period.end || "—"}`;
+    const monthLabel = `${month.start || "—"} to ${month.end || "—"}`;
+
+    $("#productIntelligencePeriod").textContent = `Last 7 days: ${periodLabel}`;
+    $("#productIntelligenceMonth").textContent = `Current month: ${monthLabel}`;
+
+    const leaders = data.monthlyLeaders || {};
+    renderProductLeader(
+        "piTopUnits", leaders.units,
+        "Units sold", leaders.units ? `${Number(leaders.units.unitsSold).toLocaleString("en-KE")} units` : ""
+    );
+    renderProductLeader(
+        "piTopRevenue", leaders.revenue,
+        "Revenue", leaders.revenue ? money(leaders.revenue.revenue) : ""
+    );
+    renderProductLeader(
+        "piTopProfit", leaders.grossProfit,
+        "Gross profit", leaders.grossProfit ? money(leaders.grossProfit.grossProfit) : ""
+    );
+
+    const products = Array.isArray(data.products) ? data.products : [];
+    $("#piProductCount").textContent = products.length.toLocaleString("en-KE");
+
+    const productBody = $("#productIntelligenceBody");
+    productBody.innerHTML = products.length ? products.map(product => {
+        const level = product.demandLevel || "low";
+        const levelLabel = level === "high" ? "High" : level === "moderate" ? "Moderate" : "Low";
+        const confidenceLabel = product.confidence === "limited_availability"
+            ? "Limited stock coverage"
+            : product.confidence === "historical_only" ? "Archived" : "Good coverage";
+        return `
+            <tr>
+                <td><strong>${safe(product.name)}</strong><div class="muted">${safe(product.category || "General")}</div></td>
+                <td>${Number(product.unitsSold || 0).toLocaleString("en-KE")}</td>
+                <td>${Number(product.salesDays || 0)} / 7</td>
+                <td>${Number(product.availableDays || 0)} / 7</td>
+                <td>${money(product.revenue)}</td>
+                <td>${money(product.grossProfit)}</td>
+                <td>${Number(product.currentStock || 0).toLocaleString("en-KE")}</td>
+                <td><span class="pi-badge pi-${safe(level)}">${levelLabel}</span><small class="pi-confidence">${safe(confidenceLabel)}</small></td>
+                <td class="pi-guidance">${safe(product.recommendation || "Review sales and stock records.")}</td>
+            </tr>
+        `;
+    }).join("") : emptyRow(9, "No active products found.");
+
+    const monthlyProducts = Array.isArray(data.monthlyTopProducts) ? data.monthlyTopProducts : [];
+    const monthlyBody = $("#monthlyProductIntelligenceBody");
+    monthlyBody.innerHTML = monthlyProducts.length ? monthlyProducts.map((product, index) => `
+        <tr>
+            <td>${index + 1}</td>
+            <td>${safe(product.name)}</td>
+            <td>${Number(product.unitsSold || 0).toLocaleString("en-KE")}</td>
+            <td>${money(product.revenue)}</td>
+            <td>${money(product.grossProfit)}</td>
+        </tr>
+    `).join("") : emptyRow(5, "No product sales recorded this month.");
+}
+
+async function loadProductIntelligence() {
+    const productBody = $("#productIntelligenceBody");
+    if (!productBody) return;
+
+    const requestId = ++productIntelligenceRequest;
+    const refreshButton = $("#refreshProductIntelligenceBtn");
+    if (refreshButton) refreshButton.disabled = true;
+    productBody.innerHTML = emptyRow(9, "Analysing recent product sales and stock availability...");
+    $("#monthlyProductIntelligenceBody").innerHTML = emptyRow(5, "Loading monthly product rankings...");
+
+    try {
+        if (!window.ShopWebCloud?.getToken()) {
+            throw new Error("Sign in to view product intelligence.");
+        }
+        const data = await ShopWebCloud.productIntelligence();
+        if (requestId !== productIntelligenceRequest) return;
+        renderProductIntelligence(data);
+    } catch (error) {
+        if (requestId !== productIntelligenceRequest) return;
+        productBody.innerHTML = emptyRow(9, error.message || "Product intelligence could not be loaded.");
+        $("#monthlyProductIntelligenceBody").innerHTML = emptyRow(5, "Monthly rankings are unavailable.");
+        $("#productIntelligencePeriod").textContent = "Product analysis unavailable";
+        console.error("Product Intelligence error:", error);
+    } finally {
+        if (requestId === productIntelligenceRequest && refreshButton) {
+            refreshButton.disabled = false;
+        }
+    }
+}
+
+$("#refreshProductIntelligenceBtn")?.addEventListener("click", loadProductIntelligence);
+
+
+// ==========================================
 // 12. EXPORT REPORT TO CSV
 // ==========================================
 
@@ -2055,6 +2173,7 @@ async function initialize() {
     loadSettingsForm();
 
     runReport();
+    await loadProductIntelligence();
 
     // Restore the last selected page from URL.
 
