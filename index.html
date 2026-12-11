@@ -312,6 +312,29 @@
                 <div class="summary-card"><h3>Net Profit Margin</h3><p id="reportNetMargin">0.00%</p></div>
             </div>
             <div class="panel section-gap"><h2>Financial Summary</h2><p id="reportExplanation" class="muted report-explanation">Run a report to see the selected period's performance.</p></div>
+
+            <!-- PRODUCT INTELLIGENCE -->
+            <section class="section-gap product-intelligence-section">
+                <div class="page-heading pi-heading">
+                    <div><h2>Product Intelligence</h2><p>Understand which products are moving, which are not, and how monthly sales are performing.</p><span id="productIntelligencePeriod" class="muted">Loading seven-day analysis...</span></div>
+                    <button id="refreshProductIntelligenceBtn" class="secondary-btn" type="button">Refresh Analysis</button>
+                </div>
+                <div class="pi-leader-grid">
+                    <article class="panel pi-leader-card"><h3>Monthly Bestseller</h3><div id="piTopUnits" class="pi-leader-value">Loading...</div></article>
+                    <article class="panel pi-leader-card"><h3>Highest Revenue</h3><div id="piTopRevenue" class="pi-leader-value">Loading...</div></article>
+                    <article class="panel pi-leader-card"><h3>Highest Gross Profit</h3><div id="piTopProfit" class="pi-leader-value">Loading...</div></article>
+                    <article class="panel pi-leader-card"><h3>Active Products Analysed</h3><div id="piProductCount" class="pi-leader-count">—</div></article>
+                </div>
+                <div class="panel section-gap">
+                    <div class="chart-header"><div><h2>Seven-Day Demand & Stock Coverage</h2><p>Frequency is based on distinct days with at least one sale. Stock coverage is reconstructed from inventory movements.</p></div><span class="chart-period">Rolling 7 days</span></div>
+                    <div class="table-container"><table class="pi-table"><thead><tr><th>Product</th><th>Units Sold</th><th>Sales Days</th><th>Days In Stock</th><th>Revenue</th><th>Gross Profit</th><th>Current Stock</th><th>Demand</th><th>Recommendation</th></tr></thead><tbody id="productIntelligenceBody"><tr><td colspan="9">Loading product intelligence...</td></tr></tbody></table></div>
+                    <p class="pi-note">High: 5–7 sales days. Moderate: 3–4 sales days. Low: 0–2 sales days. When stock was available fewer than five days, ShopWeb flags limited coverage and avoids treating low sales as proof of low demand.</p>
+                </div>
+                <div class="panel section-gap">
+                    <div class="chart-header"><div><h2>Current Month's Top Products</h2><p id="productIntelligenceMonth" class="muted">Loading monthly rankings...</p></div><span class="chart-period">Calendar month</span></div>
+                    <div class="table-container"><table><thead><tr><th>Rank</th><th>Product</th><th>Units Sold</th><th>Revenue</th><th>Gross Profit</th></tr></thead><tbody id="monthlyProductIntelligenceBody"><tr><td colspan="5">Loading monthly rankings...</td></tr></tbody></table></div>
+                </div>
+            </section>
             <div class="panel section-gap"><h2>Sales in Selected Period</h2><div class="table-container"><table><thead><tr><th>Sale ID</th><th>Date</th><th>Customer</th><th>Revenue</th><th>COGS</th><th>Gross Profit</th></tr></thead><tbody id="reportSalesBody"></tbody></table></div></div>
         </section>
 
@@ -332,6 +355,7 @@
     </main>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.8/dist/chart.umd.min.js"></script>
+<script src="shopweb-cloud.js"></script>
 <script src="index.js"></script>
 <script src="auth.js"></script>
 </body>
