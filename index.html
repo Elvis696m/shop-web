@@ -7,6 +7,8 @@
     <link rel="stylesheet" href="style.css">
 </head>
 <body class="auth-locked">
+<div id="serverBanner" class="server-banner" role="status" hidden></div>
+<div id="modalRoot"></div>
 <!-- AUTHENTICATION -->
 <section id="authScreen" class="auth-screen">
     <div class="auth-card">
@@ -40,13 +42,11 @@
             <button type="submit" class="primary-btn">
                 Sign In
             </button>
-     <p id="loginMessage" aria-live="polite"></p>
-<p class="auth-switch">
-    <button type="button" id="showForgotPassword">
-        Forgot password?
-    </button>
-</p>
-       
+
+            <p class="auth-forgot"><button type="button" id="showForgot">Forgot password?</button></p>
+
+            <p id="loginMessage" aria-live="polite"></p>
+
             <p class="auth-switch">
                 New to ShopWeb?
                 <button type="button" id="showRegister">
@@ -54,22 +54,7 @@
                 </button>
             </p>
         </form>
-<!-- FORGOT PASSWORD FORM -->
-<form id="forgotPasswordForm" hidden>
-    <h2>Forgot your password?</h2>
-    <p>Enter your registered email to receive a reset code.</p>
 
-    <label for="forgotPasswordEmail">Email address</label>
-    <input type="email" id="forgotPasswordEmail" required>
-
-    <button type="submit" class="primary-btn">Send Reset Code</button>
-
-    <p id="forgotPasswordMessage" aria-live="polite"></p>
-
-    <p class="auth-switch">
-        <button type="button" id="backToLogin">Back to sign in</button>
-    </p>
-</form>
         <!-- REGISTRATION FORM -->
         <form id="registerForm" hidden>
             <h2>Create your account</h2>
@@ -125,6 +110,50 @@
             </p>
         </form>
 
+        <!-- FORGOT PASSWORD -->
+        <form id="forgotForm" hidden>
+            <h2>Reset your password</h2>
+            <p>Enter your account email and we will send a 6-digit code.</p>
+            <label for="forgotEmail">Email address</label>
+            <input type="email" id="forgotEmail" required autocomplete="email">
+            <button type="submit" class="primary-btn">Send reset code</button>
+            <p id="forgotMessage" aria-live="polite"></p>
+            <p class="auth-switch"><button type="button" class="js-back-login">Back to sign in</button></p>
+        </form>
+
+        <!-- RESET PASSWORD -->
+        <form id="resetForm" hidden>
+            <h2>Enter your code</h2>
+            <p>Check your email for the 6-digit code (valid for 10 minutes).</p>
+            <label for="resetEmail">Email address</label>
+            <input type="email" id="resetEmail" required autocomplete="email">
+            <label for="resetCode">6-digit code</label>
+            <input type="text" id="resetCode" required inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code">
+            <label for="resetPassword">New password</label>
+            <input type="password" id="resetPassword" required minlength="10" autocomplete="new-password">
+            <label for="resetPassword2">Repeat new password</label>
+            <input type="password" id="resetPassword2" required minlength="10" autocomplete="new-password">
+            <small>Use at least 10 characters.</small>
+            <button type="submit" class="primary-btn">Set new password</button>
+            <p id="resetMessage" aria-live="polite"></p>
+            <p class="auth-switch"><button type="button" class="js-back-login">Back to sign in</button></p>
+        </form>
+
+    </div>
+</section>
+
+<!-- SUBSCRIPTION -->
+<section id="subscriptionScreen" class="auth-screen" hidden>
+    <div class="auth-card">
+        <div class="auth-brand"><h1>ShopWeb</h1><p id="subStatus">Activate your ShopWeb subscription.</p></div>
+        <p class="sub-price" id="subPrice">KSh 300 per month</p>
+        <p>Pay with M-Pesa. Enter the Safaricom number that will pay, then approve the prompt that appears on your phone.</p>
+        <label for="subPhone">M-Pesa phone number</label>
+        <input type="tel" id="subPhone" placeholder="07XXXXXXXX" autocomplete="tel" maxlength="20">
+        <button type="button" id="subPayBtn" class="primary-btn">Pay with M-Pesa</button>
+        <button type="button" id="subCheckBtn" class="secondary-btn sub-secondary">I have paid - check again</button>
+        <p id="subMessage" aria-live="polite"></p>
+        <p class="auth-switch"><button type="button" id="subLogoutBtn">Sign out</button></p>
     </div>
 </section>
 <header>
@@ -132,7 +161,7 @@
         <span></span><span></span><span></span>
     </button>
     <h2>ShopWeb</h2>
-    <div class="header-right"><span id="headerShopName">My Shop</span><span class="admin-badge">ADMIN</span></div>
+    <div class="header-right"><span id="headerShopName">My Shop</span><span class="admin-badge" id="headerUser">ADMIN</span><button type="button" id="logoutBtn" class="logout-btn" aria-label="Sign out">Logout</button></div>
 </header>
 
 <div class="container">
@@ -142,21 +171,23 @@
             <a href="#pos">Point of Sale</a>
             <a href="#products">Products</a>
             <a href="#inventory">Inventory</a>
-            <!--<a href="#customers">Customers</a>-->
+            <a href="#customers">Customers</a>
             <a href="#employees">Employees</a>
             <a href="#expenses">Expenses</a>
             <a href="#reports">Reports</a>
             <a href="#settings">Settings</a>
+            <a href="#FinancialKnowledge">Financial Knowledge</a>
             <a href="#Help">Help Page</a>
         </nav>
-        <div class="sidebar-footer">ShopWeb • Frontend prototype</div>
+        <div class="sidebar-footer">ShopWeb • Cloud</div>
     </aside>
 
     <main id="appContent">
+        <div id="appBanner" class="app-banner" role="status" hidden></div>
         <!-- DASHBOARD -->
         <section id="dashboard" class="page active">
             <div class="page-heading">
-                <div><h1>Welcome back, Admin!</h1><p>Here's what's happening in your shop.</p></div>
+                <div><h1>Welcome back, <span id="welcomeName">Admin</span>!</h1><p>Here's what's happening in your shop.</p></div>
                 <span class="date-pill" id="todayDate"></span>
             </div>
             <div class="dashboard-cards">
@@ -184,10 +215,11 @@
             <div class="pos-container">
                 <div class="pos-panel">
                     <h2>Add Products to Sale</h2>
+                    <label for="posSearch">Find product</label><input type="search" id="posSearch" placeholder="Type to filter products…" autocomplete="off">
                     <label for="posProduct">Select Product</label><select id="posProduct"><option value="">Choose a product</option></select>
                     <div id="posProductInfo" class="info-box">Select a product to see its price and available stock.</div>
                     <label for="posQuantity">Quantity</label><input type="number" id="posQuantity" min="1" step="1" value="1">
-                    <label for="posCustomer">Customer (optional)</label><select id="posCustomer"><option value="">Walk-in customer</option></select>
+                    <label for="posCustomer">Customer (required for Credit)</label><select id="posCustomer"><option value="">Walk-in customer</option></select>
                     <label for="paymentMethod">Payment method</label><select id="paymentMethod"><option value="Cash">Cash</option><option value="M-Pesa">M-Pesa</option><option value="Card">Card</option><option value="Credit">Credit</option></select>
                     <button id="addToCartBtn" class="primary-btn">Add to Cart</button>
                     <p id="posMessage" aria-live="polite"></p>
@@ -195,10 +227,10 @@
                 <div class="pos-panel">
                     <h2>Current Sale</h2>
                     <div class="table-container"><table><thead><tr><th>Product</th><th>Qty</th><th>Price</th><th>Total</th><th>Action</th></tr></thead><tbody id="cartTableBody"></tbody></table></div>
-                    <div class="cart-total"><h3>Total Payable</h3><p id="cartTotal">KSh 0.00</p><button id="checkoutBtn" class="success-btn">Complete Sale</button><button id="clearCartBtn" class="secondary-btn">Clear Cart</button></div>
+                    <div class="cart-total"><h3>Total Payable</h3><p id="cartTotal">KSh 0.00</p><div id="cashTenderBox"><label for="cashTendered">Cash tendered (optional)</label><input type="number" id="cashTendered" min="0" step="0.01" placeholder="Amount given by customer"><p id="cashChange" class="cash-change" aria-live="polite"></p></div><button id="checkoutBtn" class="success-btn">Complete Sale</button><button id="clearCartBtn" class="secondary-btn">Clear Cart</button><button id="printReceiptBtn" class="secondary-btn hidden" type="button">Print Last Receipt</button></div>
                 </div>
             </div>
-            <div class="panel section-gap"><h2>Recent Sales</h2><div class="table-container"><table><thead><tr><th>Sale ID</th><th>Date</th><th>Customer</th><th>Payment</th><th>Items</th><th>Revenue</th><th>COGS</th><th>Gross Profit</th></tr></thead><tbody id="salesHistoryBody"></tbody></table></div></div>
+            <div class="panel section-gap"><h2>Recent Sales</h2><div class="table-container"><table><thead><tr><th>Sale ID</th><th>Date</th><th>Customer</th><th>Payment</th><th>Items</th><th>Revenue</th><th>COGS</th><th>Gross Profit</th><th>Actions</th></tr></thead><tbody id="salesHistoryBody"></tbody></table></div></div>
         </section>
 
         <!-- PRODUCTS -->
@@ -242,6 +274,14 @@
                 <div class="form-buttons full-width"><button type="submit" class="primary-btn">Record Purchase</button></div>
                 <p id="restockMessage" class="full-width" aria-live="polite"></p>
             </form>
+            <form id="adjustForm" class="panel form-grid section-gap">
+                <h2 class="full-width">Stock Adjustment (damage, expiry, miscount)</h2>
+                <div><label for="adjustProduct">Product</label><select id="adjustProduct" required><option value="">Select product</option></select></div>
+                <div><label for="adjustChange">Change in quantity (use − for losses)</label><input type="number" id="adjustChange" step="1" required placeholder="e.g. -3 or 5"></div>
+                <div class="full-width"><label for="adjustReason">Reason</label><input type="text" id="adjustReason" maxlength="200" required placeholder="e.g. Damaged in transit"></div>
+                <div class="form-buttons full-width"><button type="submit" class="secondary-btn">Apply Adjustment</button></div>
+                <p id="adjustMessage" class="full-width" aria-live="polite"></p>
+            </form>
             <div class="panel section-gap"><h2>Current Stock</h2><div class="table-container"><table><thead><tr><th>Product</th><th>Current Quantity</th><th>Average Unit Cost</th><th>Stock Cost Value</th><th>Minimum Level</th><th>Status</th></tr></thead><tbody id="inventoryTableBody"></tbody></table></div></div>
             <div class="panel section-gap"><h2>Stock Movement History</h2><div class="table-container"><table><thead><tr><th>Date</th><th>Product</th><th>Movement</th><th>Quantity</th><th>Unit Cost</th><th>Supplier / Note</th></tr></thead><tbody id="movementTableBody"></tbody></table></div></div>
         </section>
@@ -257,7 +297,7 @@
                 <p id="customerMessage" class="full-width" aria-live="polite"></p>
             </form>
             <div class="toolbar section-gap"><input id="searchCustomer" type="search" placeholder="Search customers..."></div>
-            <div class="panel"><div class="table-container"><table><thead><tr><th>Name</th><th>Phone</th><th>Email</th><th>Number of Purchases</th><th>Total Spent</th><th>Action</th></tr></thead><tbody id="customerTableBody"></tbody></table></div></div>
+            <div class="panel"><div class="table-container"><table><thead><tr><th>Name</th><th>Phone</th><th>Email</th><th>Number of Purchases</th><th>Total Spent</th><th>Outstanding</th><th>Action</th></tr></thead><tbody id="customerTableBody"></tbody></table></div></div>
         </section>
 
         <!-- EMPLOYEES -->
@@ -312,30 +352,23 @@
                 <div class="summary-card"><h3>Net Profit Margin</h3><p id="reportNetMargin">0.00%</p></div>
             </div>
             <div class="panel section-gap"><h2>Financial Summary</h2><p id="reportExplanation" class="muted report-explanation">Run a report to see the selected period's performance.</p></div>
-
-            <!-- PRODUCT INTELLIGENCE -->
-            <section class="section-gap product-intelligence-section">
-                <div class="page-heading pi-heading">
-                    <div><h2>Product Intelligence</h2><p>Understand which products are moving, which are not, and how monthly sales are performing.</p><span id="productIntelligencePeriod" class="muted">Loading seven-day analysis...</span></div>
-                    <button id="refreshProductIntelligenceBtn" class="secondary-btn" type="button">Refresh Analysis</button>
-                </div>
-                <div class="pi-leader-grid">
-                    <article class="panel pi-leader-card"><h3>Monthly Bestseller</h3><div id="piTopUnits" class="pi-leader-value">Loading...</div></article>
-                    <article class="panel pi-leader-card"><h3>Highest Revenue</h3><div id="piTopRevenue" class="pi-leader-value">Loading...</div></article>
-                    <article class="panel pi-leader-card"><h3>Highest Gross Profit</h3><div id="piTopProfit" class="pi-leader-value">Loading...</div></article>
-                    <article class="panel pi-leader-card"><h3>Active Products Analysed</h3><div id="piProductCount" class="pi-leader-count">—</div></article>
-                </div>
-                <div class="panel section-gap">
-                    <div class="chart-header"><div><h2>Seven-Day Demand & Stock Coverage</h2><p>Frequency is based on distinct days with at least one sale. Stock coverage is reconstructed from inventory movements.</p></div><span class="chart-period">Rolling 7 days</span></div>
-                    <div class="table-container"><table class="pi-table"><thead><tr><th>Product</th><th>Units Sold</th><th>Sales Days</th><th>Days In Stock</th><th>Revenue</th><th>Gross Profit</th><th>Current Stock</th><th>Demand</th><th>Recommendation</th></tr></thead><tbody id="productIntelligenceBody"><tr><td colspan="9">Loading product intelligence...</td></tr></tbody></table></div>
-                    <p class="pi-note">High: 5–7 sales days. Moderate: 3–4 sales days. Low: 0–2 sales days. When stock was available fewer than five days, ShopWeb flags limited coverage and avoids treating low sales as proof of low demand.</p>
-                </div>
-                <div class="panel section-gap">
-                    <div class="chart-header"><div><h2>Current Month's Top Products</h2><p id="productIntelligenceMonth" class="muted">Loading monthly rankings...</p></div><span class="chart-period">Calendar month</span></div>
-                    <div class="table-container"><table><thead><tr><th>Rank</th><th>Product</th><th>Units Sold</th><th>Revenue</th><th>Gross Profit</th></tr></thead><tbody id="monthlyProductIntelligenceBody"><tr><td colspan="5">Loading monthly rankings...</td></tr></tbody></table></div>
-                </div>
-            </section>
             <div class="panel section-gap"><h2>Sales in Selected Period</h2><div class="table-container"><table><thead><tr><th>Sale ID</th><th>Date</th><th>Customer</th><th>Revenue</th><th>COGS</th><th>Gross Profit</th></tr></thead><tbody id="reportSalesBody"></tbody></table></div></div>
+
+            <div class="panel section-gap" id="productIntelligence">
+                <div class="chart-header">
+                    <div><h2>Product Intelligence</h2><p id="productIntelligencePeriod" class="muted">Analysing…</p><p id="productIntelligenceMonth" class="muted"></p></div>
+                    <button id="refreshProductIntelligenceBtn" class="secondary-btn" type="button">Refresh</button>
+                </div>
+                <div class="pi-leaders">
+                    <div class="pi-leader"><h3>Most units sold this month</h3><div id="piTopUnits"></div></div>
+                    <div class="pi-leader"><h3>Highest revenue this month</h3><div id="piTopRevenue"></div></div>
+                    <div class="pi-leader"><h3>Most gross profit this month</h3><div id="piTopProfit"></div></div>
+                </div>
+                <p class="muted">Products analysed: <strong id="piProductCount">0</strong>. Demand: High = sold on 5–7 of the last 7 days · Moderate = 3–4 · Low = 0–2.</p>
+                <div class="table-container"><table><thead><tr><th>Product</th><th>Units (7 days)</th><th>Sales days</th><th>In-stock days</th><th>Revenue</th><th>Gross profit</th><th>Stock</th><th>Demand</th><th>Guidance</th></tr></thead><tbody id="productIntelligenceBody"></tbody></table></div>
+                <h3 class="pi-sub">Top products this month</h3>
+                <div class="table-container"><table><thead><tr><th>#</th><th>Product</th><th>Units</th><th>Revenue</th><th>Gross profit</th></tr></thead><tbody id="monthlyProductIntelligenceBody"></tbody></table></div>
+            </div>
         </section>
 
         <!-- SETTINGS -->
@@ -350,13 +383,25 @@
                 <div class="form-buttons full-width"><button class="primary-btn" type="submit">Save Settings</button></div>
                 <p id="settingsMessage" class="full-width" aria-live="polite"></p>
             </form>
-            <div class="panel section-gap danger-zone"><h2>Prototype Data</h2><p class="muted">This prototype stores information in this browser only. Clearing browser storage can erase your records.</p><button id="backupDataBtn" class="secondary-btn">Download Data Backup</button></div>
+            <form id="passwordForm" class="panel form-grid section-gap">
+                <h2 class="full-width">Account &amp; Security</h2>
+                <div><label for="currentPassword">Current password</label><input type="password" id="currentPassword" required autocomplete="current-password"></div>
+                <div></div>
+                <div><label for="newPassword">New password (10+ characters)</label><input type="password" id="newPassword" required minlength="10" autocomplete="new-password"></div>
+                <div><label for="newPassword2">Repeat new password</label><input type="password" id="newPassword2" required minlength="10" autocomplete="new-password"></div>
+                <div class="form-buttons full-width"><button type="submit" class="primary-btn">Change Password</button><button type="button" id="settingsLogoutBtn" class="danger-btn">Sign Out</button></div>
+                <p id="passwordMessage" class="full-width" aria-live="polite"></p>
+            </form>
+            <div class="panel section-gap"><h2>Your Data</h2><p class="muted">Your records are stored in the ShopWeb cloud and are only visible to your account. You can still download a copy at any time.</p><button id="backupDataBtn" class="secondary-btn">Download Data Backup</button></div>
         </section>
     </main>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.8/dist/chart.umd.min.js"></script>
-<script src="shopweb-cloud.js"></script>
+<script src="cloud.js"></script>
 <script src="index.js"></script>
+<script src="knowledge.js"></script>
+<script src="assistant.js"></script>
 <script src="auth.js"></script>
 </body>
 </html>
+</body>

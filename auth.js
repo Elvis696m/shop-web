@@ -1,196 +1,306 @@
 "use strict";
 
-// ==========================================
-// SHOPWEB AUTHENTICATION
-// ==========================================
+// ShopWeb authentication, subscription gate and logout. Load AFTER cloud.js, index.js and assistant.js.
+(function () {
+    const cloud = window.ShopWebCloud;
+    const $ = selector => document.querySelector(selector);
 
-const API_URL = "https://shopweb-api-biut.onrender.com";
-const TOKEN_KEY = "shopWebAccessToken";
+    const screens = { auth: $("#authScreen"), subscription: $("#subscriptionScreen") };
+    const forms = { login: $("#loginForm"), register: $("#registerForm"), forgot: $("#forgotForm"), reset: $("#resetForm") };
+    const banner = $("#serverBanner");
 
-const authScreen = document.querySelector("#authScreen");
-const loginForm = document.querySelector("#loginForm");
-const registerForm = document.querySelector("#registerForm");
-const forgotPasswordForm = document.querySelector("#forgotPasswordForm");
-const forgotPasswordEmail = document.querySelector("#forgotPasswordEmail");
-const forgotPasswordMessage = document.querySelector("#forgotPasswordMessage");
-const loginMessage = document.querySelector("#loginMessage");
-const registerMessage = document.querySelector("#registerMessage");
+    let session = null;
+    let pollTimer = null;
+    let leaving = false;
+    const MIN_PASSWORD = 10;
 
-// ==========================================
-// SWITCH BETWEEN LOGIN AND REGISTRATION
-// ==========================================
+    // ---------------------------------------------------------------- helpers
+    function say(selector, text, ok = false) {
+        const element = $(selector);
+        if (!element) return;
+        element.textContent = text || "";
+        element.style.color = ok ? "#16a34a" : "#dc2626";
+    }
 
-document.querySelector("#showRegister").addEventListener("click", () => {
-    loginForm.hidden = true;
-    registerForm.hidden = false;
-    loginMessage.textContent = "";
-});
+    function showBanner(text) {
+        if (!banner) return;
+        banner.textContent = text || "";
+        banner.hidden = !text;
+    }
 
-document.querySelector("#showLogin").addEventListener("click", () => {
-    registerForm.hidden = true;
-    loginForm.hidden = false;
-    registerMessage.textContent = "";
-});
+    function busy(form, isBusy, label) {
+        form.querySelectorAll("button[type=submit], .busy-target").forEach(button => {
+            if (isBusy) { button.dataset.label = button.textContent; button.textContent = label || "Please wait…"; }
+            else if (button.dataset.label) { button.textContent = button.dataset.label; }
+            button.disabled = isBusy;
+        });
+    }
 
-document.querySelector("#showForgotPassword").addEventListener("click", () => {
-    loginForm.hidden = true;
-    registerForm.hidden = true;
-    forgotPasswordForm.hidden = false;
-    forgotPasswordEmail.value = document.querySelector("#loginEmail").value.trim();
-    loginMessage.textContent = "";
-    forgotPasswordMessage.textContent = "";
-});
+    function showScreen(name) {            // "auth" | "subscription" | "app"
+        screens.auth.hidden = name !== "auth";
+        screens.subscription.hidden = name !== "subscription";
+        document.body.classList.toggle("auth-locked", name !== "app");
+        if (name !== "auth") showBanner("");
+    }
 
-document.querySelector("#backToLogin").addEventListener("click", () => {
-    forgotPasswordForm.hidden = true;
-    loginForm.hidden = false;
-});
+    function showForm(name) {
+        Object.entries(forms).forEach(([key, form]) => { form.hidden = key !== name; });
+        ["#loginMessage", "#registerMessage", "#forgotMessage", "#resetMessage"].forEach(selector => say(selector, ""));
+    }
 
-// ==========================================
-// API REQUEST HELPER
-// ==========================================
+    function clearSecrets() {
+        document.querySelectorAll('input[type="password"]').forEach(input => { input.value = ""; });
+        const code = $("#resetCode");
+        if (code) code.value = "";
+    }
 
-async function apiRequest(endpoint, options = {}) {
-    const response = await fetch(`${API_URL}${endpoint}`, {
-        ...options,
-        headers: {
-            "Content-Type": "application/json",
-            ...options.headers
+    // ---------------------------------------------------------------- entering and leaving the app
+    function enterApp(payload) {
+        session = payload;
+        if (payload.subscription && payload.subscription.active) {
+            showScreen("app");
+            window.ShopWebApp.start(payload);
+            if (window.ShopWebAssistant) window.ShopWebAssistant.enable(payload);
+        } else {
+            showSubscription(payload);
+        }
+    }
+
+    async function refreshSession() {
+        const me = await cloud.me();
+        enterApp(me);
+    }
+
+    function localLogout(message) {
+        if (leaving) return;
+        leaving = true;
+        clearTimeout(pollTimer);
+        cloud.setToken(null);
+        session = null;
+        if (window.ShopWebApp) window.ShopWebApp.reset();
+        if (window.ShopWebAssistant) window.ShopWebAssistant.reset();
+        clearSecrets();
+        showForm("login");
+        showScreen("auth");
+        if (message) say("#loginMessage", message, true);
+        leaving = false;
+    }
+
+    function logout(message) {
+        // Tell the server to revoke the token (fire and forget: never keep the user waiting), then wipe local state.
+        if (cloud.getToken()) cloud.logout().catch(() => {});
+        localLogout(message || "You have been signed out.");
+    }
+
+    window.ShopWebAuth = Object.freeze({ logout, current: () => session });
+
+    // ---------------------------------------------------------------- form switching
+    $("#showRegister").addEventListener("click", () => showForm("register"));
+    $("#showLogin").addEventListener("click", () => showForm("login"));
+    $("#showForgot").addEventListener("click", () => {
+        showForm("forgot");
+        $("#forgotEmail").value = $("#loginEmail").value;
+    });
+    document.querySelectorAll(".js-back-login").forEach(button => button.addEventListener("click", () => showForm("login")));
+
+    // ---------------------------------------------------------------- register
+    forms.register.addEventListener("submit", async event => {
+        event.preventDefault();
+        const password = $("#registerPassword").value;
+        if (password.length < MIN_PASSWORD) return say("#registerMessage", `Use at least ${MIN_PASSWORD} characters.`);
+        busy(forms.register, true, "Creating account…");
+        say("#registerMessage", "Creating your account…", true);
+        try {
+            const data = await cloud.register({
+                fullName: $("#registerName").value.trim(),
+                email: $("#registerEmail").value.trim(),
+                businessName: $("#registerBusiness").value.trim(),
+                password
+            });
+            cloud.setToken(data.accessToken);
+            clearSecrets();
+            enterApp(data);
+        } catch (error) {
+            say("#registerMessage", error.message);
+        } finally {
+            busy(forms.register, false);
         }
     });
 
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok) {
-        const error = new Error(data.error || data.message || "Something went wrong.");
-        error.status = response.status;
-        error.code = data.code;
-        throw error;
-    }
-    return data;
-}
-
-// ==========================================
-// SHOW DASHBOARD / LOGIN SCREEN
-// ==========================================
-
-async function showDashboard() {
-    authScreen.hidden = true;
-    document.body.classList.remove("auth-locked");
-
-    // index.js performs an initial signed-out render. Reload authoritative cloud
-    // records after login or session validation succeeds.
-    if (window.ShopWebApp?.initialize) {
-        await window.ShopWebApp.initialize();
-    }
-}
-
-function showLoginScreen() {
-    sessionStorage.removeItem(TOKEN_KEY);
-    authScreen.hidden = false;
-    document.body.classList.add("auth-locked");
-}
-
-// ==========================================
-// REQUEST PASSWORD RESET CODE
-// ==========================================
-
-forgotPasswordForm.addEventListener("submit", async event => {
-    event.preventDefault();
-    const submitButton = forgotPasswordForm.querySelector('button[type="submit"]');
-    const email = forgotPasswordEmail.value.trim();
-    submitButton.disabled = true;
-    forgotPasswordMessage.textContent = "Requesting your reset code...";
-
-    try {
-        const data = await apiRequest("/api/auth/forgot-password", {
-            method: "POST",
-            body: JSON.stringify({ email })
-        });
-        forgotPasswordMessage.textContent = data.message ||
-            "If an account exists for that email, a reset code has been sent.";
-    } catch (error) {
-        forgotPasswordMessage.textContent = error.message;
-    } finally {
-        submitButton.disabled = false;
-    }
-});
-
-// ==========================================
-// REGISTRATION
-// ==========================================
-
-registerForm.addEventListener("submit", async event => {
-    event.preventDefault();
-    registerMessage.textContent = "Creating your account...";
-
-    const accountDetails = {
-        fullName: document.querySelector("#registerName").value.trim(),
-        email: document.querySelector("#registerEmail").value.trim(),
-        businessName: document.querySelector("#registerBusiness").value.trim(),
-        password: document.querySelector("#registerPassword").value
-    };
-
-    try {
-        const data = await apiRequest("/api/auth/register", {
-            method: "POST",
-            body: JSON.stringify(accountDetails)
-        });
-        if (!data.accessToken) {
-            throw new Error("Account created, but no access token was returned. Please sign in.");
+    // ---------------------------------------------------------------- login
+    forms.login.addEventListener("submit", async event => {
+        event.preventDefault();
+        busy(forms.login, true, "Signing in…");
+        say("#loginMessage", "Signing in…", true);
+        try {
+            const data = await cloud.login({ email: $("#loginEmail").value.trim(), password: $("#loginPassword").value });
+            cloud.setToken(data.accessToken);
+            clearSecrets();
+            say("#loginMessage", "");
+            enterApp(data);
+        } catch (error) {
+            say("#loginMessage", error.status === 429 ? "Too many attempts. Please wait a few minutes and try again." : error.message);
+        } finally {
+            busy(forms.login, false);
         }
-        sessionStorage.setItem(TOKEN_KEY, data.accessToken);
-        await showDashboard();
-    } catch (error) {
-        registerMessage.textContent = error.message;
+    });
+
+    // ---------------------------------------------------------------- forgot / reset password
+    forms.forgot.addEventListener("submit", async event => {
+        event.preventDefault();
+        const email = $("#forgotEmail").value.trim();
+        busy(forms.forgot, true, "Sending…");
+        try {
+            const data = await cloud.forgotPassword({ email });
+            showForm("reset");
+            $("#resetEmail").value = email;
+            say("#resetMessage", data.message, true);
+        } catch (error) {
+            say("#forgotMessage", error.message);
+        } finally {
+            busy(forms.forgot, false);
+        }
+    });
+
+    forms.reset.addEventListener("submit", async event => {
+        event.preventDefault();
+        const password = $("#resetPassword").value;
+        if (password !== $("#resetPassword2").value) return say("#resetMessage", "The two passwords do not match.");
+        if (password.length < MIN_PASSWORD) return say("#resetMessage", `Use at least ${MIN_PASSWORD} characters.`);
+        busy(forms.reset, true, "Saving…");
+        try {
+            const data = await cloud.resetPassword({ email: $("#resetEmail").value.trim(), code: $("#resetCode").value.trim(), newPassword: password });
+            clearSecrets();
+            showForm("login");
+            say("#loginMessage", data.message, true);
+        } catch (error) {
+            say("#resetMessage", error.message);
+        } finally {
+            busy(forms.reset, false);
+        }
+    });
+
+    // ---------------------------------------------------------------- subscription screen
+    function showSubscription(payload) {
+        const sub = payload.subscription || {};
+        showScreen("subscription");
+        const label = sub.status === "expired" ? "Your ShopWeb subscription has expired." : "Activate your ShopWeb subscription.";
+        $("#subStatus").textContent = label;
+        $("#subPrice").textContent = `KSh ${Number(sub.amountKES || 300).toLocaleString("en-KE")} per month`;
+        say("#subMessage", "");
+        $("#subPayBtn").disabled = false;
     }
-});
 
-// ==========================================
-// LOGIN
-// ==========================================
+    $("#subPayBtn").addEventListener("click", async () => {
+        const button = $("#subPayBtn");
+        const phone = $("#subPhone").value.trim();
+        if (!phone) return say("#subMessage", "Enter the Safaricom number that will pay.");
+        button.disabled = true;
+        say("#subMessage", "Sending the M-Pesa request…", true);
+        try {
+            const data = await cloud.checkout({ phone });
+            say("#subMessage", data.message, true);
+            poll(data.paymentId, 0);
+        } catch (error) {
+            say("#subMessage", error.message);
+            button.disabled = false;
+        }
+    });
 
-loginForm.addEventListener("submit", async event => {
-    event.preventDefault();
-    loginMessage.textContent = "Signing in...";
+    async function poll(paymentId, attempt) {
+        clearTimeout(pollTimer);
+        try {
+            const result = await cloud.subscriptionPayment(paymentId);
+            if (result.status === "success" || (result.subscription && result.subscription.active)) {
+                say("#subMessage", "Payment received. Opening ShopWeb…", true);
+                await refreshSession();
+                return;
+            }
+            if (result.status === "failed") {
+                say("#subMessage", result.message ? `Payment not completed: ${result.message}` : "Payment was not completed. You can try again.");
+                $("#subPayBtn").disabled = false;
+                return;
+            }
+        } catch (error) {
+            if (error.status === 401) return;
+        }
+        if (attempt < 45) pollTimer = setTimeout(() => poll(paymentId, attempt + 1), 4000);
+        else { say("#subMessage", "Still waiting for M-Pesa. If you approved the payment, press “I have paid”."); $("#subPayBtn").disabled = false; }
+    }
 
-    const credentials = {
-        email: document.querySelector("#loginEmail").value.trim(),
-        password: document.querySelector("#loginPassword").value
-    };
+    $("#subCheckBtn").addEventListener("click", async () => {
+        say("#subMessage", "Checking…", true);
+        try {
+            const status = await cloud.subscription();
+            if (status.active) return refreshSession();
+            if (status.lastPayment && status.lastPayment.status === "pending") return poll(status.lastPayment.id, 0);
+            say("#subMessage", "No payment received yet.");
+        } catch (error) {
+            say("#subMessage", error.message);
+        }
+    });
 
-    try {
-        const data = await apiRequest("/api/auth/login", {
-            method: "POST",
-            body: JSON.stringify(credentials)
+    $("#subLogoutBtn").addEventListener("click", () => logout());
+
+    // ---------------------------------------------------------------- logout buttons and account settings
+    ["#logoutBtn", "#settingsLogoutBtn"].forEach(selector => {
+        const button = $(selector);
+        if (button) button.addEventListener("click", () => logout());
+    });
+
+    const passwordForm = $("#passwordForm");
+    if (passwordForm) {
+        passwordForm.addEventListener("submit", async event => {
+            event.preventDefault();
+            const next = $("#newPassword").value;
+            if (next !== $("#newPassword2").value) return say("#passwordMessage", "The new passwords do not match.");
+            if (next.length < MIN_PASSWORD) return say("#passwordMessage", `Use at least ${MIN_PASSWORD} characters.`);
+            busy(passwordForm, true, "Saving…");
+            try {
+                const data = await cloud.changePassword({ currentPassword: $("#currentPassword").value, newPassword: next });
+                cloud.setToken(data.accessToken);      // this device stays signed in, all others are signed out
+                passwordForm.reset();
+                say("#passwordMessage", data.message, true);
+            } catch (error) {
+                say("#passwordMessage", error.message);
+            } finally {
+                busy(passwordForm, false);
+            }
         });
-        if (!data.accessToken) throw new Error("No access token was returned.");
-        sessionStorage.setItem(TOKEN_KEY, data.accessToken);
-        await showDashboard();
-    } catch (error) {
-        loginMessage.textContent = error.message;
-    }
-});
-
-// ==========================================
-// CHECK EXISTING LOGIN SESSION
-// ==========================================
-
-async function checkAuthentication() {
-    const token = sessionStorage.getItem(TOKEN_KEY);
-    if (!token) {
-        showLoginScreen();
-        return;
     }
 
-    try {
-        await apiRequest("/api/me", {
-            method: "GET",
-            headers: { Authorization: `Bearer ${token}` }
-        });
-        await showDashboard();
-    } catch (error) {
-        showLoginScreen();
-    }
-}
+    // ---------------------------------------------------------------- global events
+    window.addEventListener("shopweb:unauthorized", () => {
+        if (cloud.getToken()) localLogout("Your session has ended. Please sign in again.");
+    });
+    window.addEventListener("shopweb:subscription-required", () => {
+        if (cloud.getToken()) refreshSession().catch(() => {});
+    });
+    window.addEventListener("shopweb:slow", event => {
+        if (screens.auth.hidden && screens.subscription.hidden) return;   // app screens show their own banner
+        showBanner(event.detail ? "Connecting to ShopWeb… the server may need up to a minute to wake up." : "");
+    });
 
-checkAuthentication();
+    // ---------------------------------------------------------------- start-up
+    async function start() {
+        if (!cloud.getToken()) {
+            showForm("login");
+            showScreen("auth");
+            return;
+        }
+        screens.auth.hidden = true;
+        showBanner("Signing you in…");
+        try {
+            await refreshSession();
+        } catch (error) {
+            if (error.status === 401) return;                    // unauthorized event already handled it
+            showForm("login");
+            showScreen("auth");
+            say("#loginMessage", error.message);
+        } finally {
+            if (!screens.auth.hidden || document.body.classList.contains("auth-locked") === false) showBanner("");
+        }
+    }
+
+    start();
+})();
