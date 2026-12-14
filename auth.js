@@ -55,15 +55,15 @@
     }
 
     // ---------------------------------------------------------------- entering and leaving the app
+    // Everyone who signs in gets into the app. With an active subscription it is their shop; without one it is
+    // EXPLORE MODE (read-only: a sample shop for new accounts, their own records for expired ones).
     function enterApp(payload) {
         session = payload;
-        if (payload.subscription && payload.subscription.active) {
-            showScreen("app");
-            window.ShopWebApp.start(payload);
-            if (window.ShopWebAssistant) window.ShopWebAssistant.enable(payload);
-        } else {
-            showSubscription(payload);
-        }
+        window.ShopWebApp.reset();
+        if (window.ShopWebAssistant) window.ShopWebAssistant.reset();
+        showScreen("app");
+        window.ShopWebApp.start(payload);
+        if (window.ShopWebAssistant) window.ShopWebAssistant.enable(payload);
     }
 
     async function refreshSession() {
@@ -92,7 +92,7 @@
         localLogout(message || "You have been signed out.");
     }
 
-    window.ShopWebAuth = Object.freeze({ logout, current: () => session });
+    window.ShopWebAuth = Object.freeze({ logout, current: () => session, showSubscription: () => session && showSubscription(session) });
 
     // ---------------------------------------------------------------- form switching
     $("#showRegister").addEventListener("click", () => showForm("register"));
@@ -189,6 +189,7 @@
         $("#subPrice").textContent = `KSh ${Number(sub.amountKES || 300).toLocaleString("en-KE")} per month`;
         say("#subMessage", "");
         $("#subPayBtn").disabled = false;
+        $("#subBackBtn").hidden = false;
     }
 
     $("#subPayBtn").addEventListener("click", async () => {
@@ -241,6 +242,7 @@
     });
 
     $("#subLogoutBtn").addEventListener("click", () => logout());
+    $("#subBackBtn").addEventListener("click", () => { clearTimeout(pollTimer); showScreen("app"); });
 
     // ---------------------------------------------------------------- logout buttons and account settings
     ["#logoutBtn", "#settingsLogoutBtn"].forEach(selector => {
@@ -274,7 +276,8 @@
         if (cloud.getToken()) localLogout("Your session has ended. Please sign in again.");
     });
     window.addEventListener("shopweb:subscription-required", () => {
-        if (cloud.getToken()) refreshSession().catch(() => {});
+        // Only meaningful when a paid session runs out mid-use. In explore mode a refused write is expected and handled on the page.
+        if (cloud.getToken() && session && session.subscription && session.subscription.active) refreshSession().catch(() => {});
     });
     window.addEventListener("shopweb:slow", event => {
         if (screens.auth.hidden && screens.subscription.hidden) return;   // app screens show their own banner
