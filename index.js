@@ -1324,11 +1324,7 @@ function renderHelpPage() {
 // ==========================================
 
 function displayName() {
-    const name = state.session?.user?.fullName;
-
-    return (typeof name === "string" && name.trim())
-        ? name.trim()
-        : "Admin";
+    return (state.settings && state.settings.displayName && state.settings.displayName.trim()) || "Admin";
 }
 
 function applyDisplayName() {
