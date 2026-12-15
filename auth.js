@@ -74,16 +74,19 @@
     function localLogout(message) {
         if (leaving) return;
         leaving = true;
-        clearTimeout(pollTimer);
-        cloud.setToken(null);
-        session = null;
-        if (window.ShopWebApp) window.ShopWebApp.reset();
-        if (window.ShopWebAssistant) window.ShopWebAssistant.reset();
-        clearSecrets();
-        showForm("login");
-        showScreen("auth");
-        if (message) say("#loginMessage", message, true);
-        leaving = false;
+        try {
+            clearTimeout(pollTimer);
+            cloud.setToken(null);                      // the token goes first: even if something below fails, the user is out
+            session = null;
+            try { if (window.ShopWebApp) window.ShopWebApp.reset(); } catch (error) { console.error("App reset failed:", error); }
+            try { if (window.ShopWebAssistant) window.ShopWebAssistant.reset(); } catch (error) { console.error("Assistant reset failed:", error); }
+            clearSecrets();
+            showForm("login");
+            showScreen("auth");
+            if (message) say("#loginMessage", message, true);
+        } finally {
+            leaving = false;                           // can never stay stuck, so the button always works again
+        }
     }
 
     function logout(message) {
@@ -245,9 +248,12 @@
     $("#subBackBtn").addEventListener("click", () => { clearTimeout(pollTimer); showScreen("app"); });
 
     // ---------------------------------------------------------------- logout buttons and account settings
-    ["#logoutBtn", "#settingsLogoutBtn"].forEach(selector => {
-        const button = $(selector);
-        if (button) button.addEventListener("click", () => logout());
+    // One listener on the document: works for every logout button, however the page was built or re-rendered.
+    document.addEventListener("click", event => {
+        if (event.target.closest("#logoutBtn, #settingsLogoutBtn, #logoutButton, [data-logout]")) {
+            event.preventDefault();
+            logout();
+        }
     });
 
     const passwordForm = $("#passwordForm");
