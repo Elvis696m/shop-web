@@ -151,9 +151,12 @@
 
     function greet() {
         const session = window.ShopWebAuth && window.ShopWebAuth.current();
-        const name = session && session.user ? session.user.fullName.split(" ")[0] : "";
+        const name = window.ShopWebApp && window.ShopWebApp.displayName ? window.ShopWebApp.displayName() : "";
+        const sub = (session && session.subscription) || {};
+        const demoNote = sub.demo ? " You're exploring a demo shop, so I'm using sample data - ask me anything to see what I can do."
+            : sub.explore ? " Your subscription has expired, so I can show your records but not change them." : "";
         addBot({
-            answer: `Hello${name ? " " + name : ""}! I'm your shop assistant. I read your sales, stock, expenses and customers and answer in plain language. I never guess numbers - if something isn't recorded, I'll say so.`,
+            answer: `Hello${name ? " " + name : ""}! I'm your shop assistant. I read your sales, stock, expenses and customers and answer in plain language. I never guess numbers - if something isn't recorded, I'll say so.${demoNote}`,
             suggestions: ["How is my business doing?", "Which products are most profitable?", "What should I restock?", "Who owes me money?"]
         });
     }
@@ -174,16 +177,25 @@
             addBot(data);
         } catch (error) {
             typing(false);
-            if (error.status === 401 || error.status === 402) return;
-            addBot({
-                answer: error.status === 429 ? "You're asking very quickly - please wait a moment and try again." : (error.message || "I couldn't answer that right now."),
-                suggestions: ["Try again"].filter(() => false)
-            });
+            console.error("ShopWeb assistant request failed:", error);
+            if (error.status === 401) return;
+            addBot({ answer: explain(error), suggestions: [] });
         } finally {
             busy = false;
             sendButton.disabled = false;
             if (!panel.hidden) input.focus();
         }
+    }
+
+    // Say what actually went wrong, so a failure can be fixed instead of guessed at.
+    function explain(error) {
+        if (error.status === 429) return "You're asking very quickly - please wait a moment and try again.";
+        if (error.network) return "I can't reach the ShopWeb server right now. Check your internet connection (the server may also be waking up - try again in a minute).";
+        if (error.status === 402) return "The assistant is only available to accounts that can read their shop data. Subscribe or renew to continue.";
+        if (error.status === 404) return "The assistant is not installed on the server yet. The backend (app.py) needs to be updated and redeployed.";
+        if (error.status === 403) return "The server refused this request (403). Sign out and sign in again.";
+        if (error.status >= 500) return `The server hit an error while answering (HTTP ${error.status}). Open Render > Logs and look for "Unhandled API error" to see why.`;
+        return error.message || "I couldn't answer that right now.";
     }
 
     function resetConversation() {
