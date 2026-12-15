@@ -291,7 +291,27 @@
     });
 
     // ---------------------------------------------------------------- start-up
+    // A half-updated site (one file replaced, others old) is the most common reason for "nothing works".
+    // Say exactly what is missing instead of failing silently.
+    function missingPieces() {
+        const missing = [];
+        if (!window.ShopWebCloud) missing.push("cloud.js");
+        if (!window.ShopWebApp) missing.push("index.js");
+        if (!window.ShopWebAssistant) missing.push("assistant.js");
+        return missing;
+    }
+
     async function start() {
+        const missing = missingPieces();
+        if (missing.length) {
+            console.error("ShopWeb: these files did not load before auth.js:", missing.join(", "));
+            if (missing.some(name => name !== "assistant.js")) {
+                showForm("login");
+                showScreen("auth");
+                say("#loginMessage", `This site is partly updated. Missing or loaded in the wrong order: ${missing.join(", ")}. Upload all site files together and refresh (Ctrl+F5).`);
+                return;
+            }
+        }
         if (!cloud.getToken()) {
             showForm("login");
             showScreen("auth");
