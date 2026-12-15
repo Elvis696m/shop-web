@@ -4,7 +4,7 @@
 // Answers come from /api/assistant/ask, which computes them from the signed-in shop's own records.
 // Chat history lives in memory only (never in browser storage) and is wiped on logout.
 (function () {
-    const cloud = window.ShopWebCloud;
+    const cloud = () => window.ShopWebCloud;          // looked up when used, so the script order of the page cannot break it
     const MAX_LENGTH = 400;
     let root = null, panel, log, form, input, sendButton, chips, launcher;
     let context = {};
@@ -68,6 +68,52 @@
         clear.addEventListener("click", () => { resetConversation(); greet(); });
         form.addEventListener("submit", event => { event.preventDefault(); ask(input.value); });
         panel.addEventListener("keydown", event => { if (event.key === "Escape") toggle(false); });
+        ensureStyles();
+    }
+
+    // If style.css was not updated, the bubble would appear as unstyled elements at the bottom of the page.
+    // Detect that and inject the same styles so the assistant still looks and works properly.
+    const FALLBACK_CSS = `/* assistant bubble */
+.sw-assistant{position:fixed;right:20px;bottom:20px;z-index:2000;font-family:Arial,sans-serif}
+.sw-assistant[hidden]{display:none}
+.sw-launcher{width:58px;height:58px;border-radius:50%;border:0;background:#2563eb;color:#fff;box-shadow:0 8px 24px rgba(37,99,235,.45);cursor:pointer;display:flex;align-items:center;justify-content:center;margin-left:auto;transition:transform .15s}
+.sw-launcher:hover{transform:scale(1.07);background:#1d4ed8}
+.sw-launcher.sw-open{background:#0f172a}
+.sw-panel{position:absolute;right:0;bottom:70px;width:390px;max-width:calc(100vw - 24px);height:560px;max-height:calc(100vh - 110px);background:#fff;border:1px solid var(--border);border-radius:14px;box-shadow:0 18px 50px rgba(15,23,42,.28);display:flex;flex-direction:column;overflow:hidden}
+.sw-panel[hidden]{display:none}
+.sw-header{background:#0f172a;color:#fff;padding:12px 14px;display:flex;align-items:center;gap:8px}
+.sw-title{flex:1;display:flex;flex-direction:column}
+.sw-title small{color:#94a3b8;font-size:11px;margin-top:2px}
+.sw-icon-btn{background:#1e293b;color:#cbd5e1;border:0;border-radius:6px;padding:6px 9px;font-size:12px;cursor:pointer}
+.sw-icon-btn:hover{background:#334155;color:#fff}
+.sw-log{flex:1;overflow-y:auto;padding:14px;background:#f1f5f9;display:flex;flex-direction:column;gap:10px}
+.sw-msg{max-width:92%;padding:10px 12px;border-radius:12px;font-size:13.5px;line-height:1.55;overflow-wrap:anywhere}
+.sw-msg p{margin:0 0 6px}.sw-msg p:last-child{margin-bottom:0}
+.sw-msg ul{margin:4px 0 6px 18px}
+.sw-bot{background:#fff;border:1px solid var(--border);align-self:flex-start;color:var(--navy)}
+.sw-user{background:#2563eb;color:#fff;align-self:flex-end}
+.sw-typing{color:var(--muted);font-style:italic}
+.sw-table{overflow-x:auto;margin-top:8px;border:1px solid var(--border);border-radius:8px}
+.sw-table table{min-width:0;width:100%;font-size:12px}
+.sw-table th,.sw-table td{padding:7px 8px;white-space:normal}
+.sw-chips{display:flex;flex-wrap:wrap;gap:6px;padding:8px 12px 0;background:#f1f5f9}
+.sw-chips:empty{display:none}
+.sw-chip{border:1px solid #bfdbfe;background:#eff6ff;color:#1d4ed8;border-radius:16px;padding:6px 11px;font-size:12px;cursor:pointer}
+.sw-chip:hover{background:#dbeafe}
+.sw-form{display:flex;gap:8px;padding:10px 12px;border-top:1px solid var(--border);background:#fff}
+.sw-input{flex:1;padding:11px;border:1px solid #cbd5e1;border-radius:8px;font-size:14px}
+.sw-input:focus{outline:2px solid rgba(37,99,235,.3);border-color:#2563eb}
+.sw-send{background:#2563eb;color:#fff;border:0;border-radius:8px;padding:0 16px;font-weight:600;cursor:pointer}
+.sw-send:disabled{opacity:.6;cursor:default}
+@media(max-width:480px){.sw-assistant{right:12px;bottom:12px}.sw-panel{position:fixed;right:8px;left:8px;bottom:80px;width:auto;max-width:none}}`;
+
+    function ensureStyles() {
+        if (getComputedStyle(root).position === "fixed" || document.getElementById("sw-fallback-css")) return;
+        console.warn("ShopWeb: style.css does not contain the assistant styles - using built-in ones. Replace style.css with the latest version.");
+        const style = document.createElement("style");
+        style.id = "sw-fallback-css";
+        style.textContent = FALLBACK_CSS;
+        document.head.appendChild(style);
     }
 
     function toggle(open) {
@@ -171,7 +217,8 @@
         addUser(question);
         typing(true);
         try {
-            const data = await cloud.ask(question, context);
+            if (!cloud()) throw Object.assign(new Error("cloud.js is not loaded on this page, so I cannot reach the server."), { status: -1 });
+            const data = await cloud().ask(question, context);
             typing(false);
             context = data.context || {};
             addBot(data);
@@ -192,6 +239,7 @@
         if (error.status === 429) return "You're asking very quickly - please wait a moment and try again.";
         if (error.network) return "I can't reach the ShopWeb server right now. Check your internet connection (the server may also be waking up - try again in a minute).";
         if (error.status === 402) return "The assistant is only available to accounts that can read their shop data. Subscribe or renew to continue.";
+        if (error.status === -1) return error.message;
         if (error.status === 404) return "The assistant is not installed on the server yet. The backend (app.py) needs to be updated and redeployed.";
         if (error.status === 403) return "The server refused this request (403). Sign out and sign in again.";
         if (error.status >= 500) return `The server hit an error while answering (HTTP ${error.status}). Open Render > Logs and look for "Unhandled API error" to see why.`;
