@@ -12,9 +12,9 @@
 const $ = selector => document.querySelector(selector);
 
 const state = {
-    ready: false, session: null,
+    ready: false, session: null, explore: false, demo: false,
     products: [], movements: [], sales: [], customers: [], employees: [], expenses: [],
-    receivables: [], dashboard: null, allTime: null, settings: { shopName: "My Shop", shopPhone: "", shopLocation: "", currency: "KSh" },
+    receivables: [], dashboard: null, allTime: null, settings: { shopName: "My Shop", shopPhone: "", shopLocation: "", currency: "KSh", displayName: "Admin" },
     report: null
 };
 
@@ -125,7 +125,7 @@ function movementLabel(type) {
 
 // ---- app-level banner (load errors, retry) ----
 
-function showAppBanner(text, retry) {
+function showAppBanner(text, retry, label = "Retry") {
     const banner = $("#appBanner");
     if (!banner) return;
     banner.innerHTML = "";
@@ -136,7 +136,7 @@ function showAppBanner(text, retry) {
         const button = document.createElement("button");
         button.type = "button";
         button.className = "secondary-btn";
-        button.textContent = "Retry";
+        button.textContent = label;
         button.addEventListener("click", retry);
         banner.append(button);
     }
@@ -252,7 +252,9 @@ const loaders = {
     receivables: async () => { state.receivables = await ShopWebCloud.receivables(); },
     dashboard: async () => { state.dashboard = await ShopWebCloud.dashboard(); },
     allTime: async () => { state.allTime = await ShopWebCloud.summary({ all: 1 }); },
-    settings: async () => { state.settings = await ShopWebCloud.settings(); }
+    settings: async () => {
+        state.settings = state.demo ? { shopName: "Demo Shop (sample data)", shopPhone: "", shopLocation: "Nairobi (demo)", currency: "KSh", displayName: "Admin" } : await ShopWebCloud.settings();
+    }
 };
 
 /** Loads the named collections in parallel. Returns the list of failures (empty when all succeeded). */
@@ -277,7 +279,17 @@ async function loadEverything() {
 }
 
 /** Writes are blocked until the first full load succeeds, so nobody re-enters data that merely failed to load. */
+function writesBlocked(messageSelector) {
+    if (!state.explore) return false;
+    const text = state.demo ? "This is a demo, so saving is switched off. Subscribe to start your own shop."
+                            : "Your subscription has expired, so changes are switched off. Renew to continue.";
+    if (messageSelector) setMessage(messageSelector, text);
+    else showAppBanner(text, () => window.ShopWebAuth && window.ShopWebAuth.showSubscription(), state.demo ? "Subscribe" : "Renew");
+    return true;
+}
+
 function requireReady(messageSelector) {
+    if (writesBlocked(messageSelector)) return false;
     if (state.ready) return true;
     const text = "ShopWeb has not finished loading your data yet. Press Retry at the top of the page first.";
     if (messageSelector) setMessage(messageSelector, text);
@@ -356,7 +368,7 @@ function refreshPage(id) {
 function renderAll() {
     renderProducts(); renderProductSummary(); loadPOSOptions(); renderCart(); renderSalesHistory(); renderReceivables();
     loadRestockOptions(); renderInventory(); renderCustomers(); renderEmployees(); renderExpenses();
-    renderDashboard(); loadSettingsForm();
+    renderDashboard(); loadSettingsForm(); applyDisplayName();
     $("#headerShopName").textContent = state.settings.shopName || "My Shop";
 }
 
@@ -468,6 +480,7 @@ $("#productTableBody").addEventListener("click", event => {
         productForm.scrollIntoView({ behavior: "smooth" });
     }
     if (archive) {
+        if (writesBlocked()) return;
         const product = state.products.find(p => String(p.id) === archive.dataset.archiveProduct);
         if (!product || !confirm(`Archive ${product.name}? It disappears from sales and lists, but its sales history is kept.`)) return;
         withButton(archive, async () => {
@@ -710,6 +723,7 @@ function renderSalesHistory() {
 }
 
 function collectPaymentDialog(saleId, outstanding, label) {
+    if (writesBlocked()) return Promise.resolve();
     const requestId = randomId();           // same id if the cashier retries inside the dialog -> never recorded twice
     return openModal({
         title: "Collect payment", intro: `${label} — outstanding ${money(outstanding)}`,
@@ -744,7 +758,7 @@ $("#salesHistoryBody").addEventListener("click", async event => {
         if (sale) printReceipt(sale);
     } else if (voidButton) {
         const sale = find(voidButton.dataset.voidSale);
-        if (!sale) return;
+        if (!sale || writesBlocked()) return;
         openModal({
             title: "Void this sale?", intro: `${sale.saleNumber} (${money(sale.revenue)}). Stock is returned and the sale is removed from profit reports. This cannot be undone.`,
             submitLabel: "Void sale",
@@ -931,7 +945,8 @@ function renderCustomers() {
 
 $("#customerTableBody").addEventListener("click", event => {
     const button = event.target.closest("[data-delete-customer]");
-    if (!button || !confirm("Delete this customer record? Customers with sales history cannot be deleted.")) return;
+    if (!button || writesBlocked()) return;
+    if (!confirm("Delete this customer record? Customers with sales history cannot be deleted.")) return;
     withButton(button, async () => {
         try {
             await ShopWebCloud.deleteCustomer(button.dataset.deleteCustomer);
@@ -974,7 +989,8 @@ function renderEmployees() {
 
 $("#employeeTableBody").addEventListener("click", event => {
     const button = event.target.closest("[data-delete-employee]");
-    if (!button || !confirm("Remove this employee from the active staff register?")) return;
+    if (!button || writesBlocked()) return;
+    if (!confirm("Remove this employee from the active staff register?")) return;
     withButton(button, async () => {
         try {
             await ShopWebCloud.archiveEmployee(button.dataset.deleteEmployee);
@@ -1021,7 +1037,8 @@ function renderExpenses() {
 
 $("#expenseTableBody").addEventListener("click", event => {
     const button = event.target.closest("[data-delete-expense]");
-    if (!button || !confirm("Delete this expense record? This will change profit reports.")) return;
+    if (!button || writesBlocked()) return;
+    if (!confirm("Delete this expense record? This will change profit reports.")) return;
     withButton(button, async () => {
         try {
             await ShopWebCloud.deleteExpense(button.dataset.deleteExpense);
@@ -1242,16 +1259,20 @@ function loadSettingsForm() {
     $("#shopPhone").value = s.shopPhone || "";
     $("#shopLocation").value = s.shopLocation || "";
     $("#currency").value = s.currency || "KSh";
+    if ($("#displayName")) $("#displayName").value = s.displayName && s.displayName !== "Admin" ? s.displayName : "";
 }
 
 $("#settingsForm").addEventListener("submit", event => {
     event.preventDefault();
+    if (writesBlocked("#settingsMessage")) return;
     withButton($("#settingsForm button[type=submit]"), async () => {
         try {
             state.settings = await ShopWebCloud.updateSettings({
                 shopName: $("#shopName").value.trim(), shopPhone: $("#shopPhone").value.trim(),
-                shopLocation: $("#shopLocation").value.trim(), currency: $("#currency").value
+                shopLocation: $("#shopLocation").value.trim(), currency: $("#currency").value,
+                displayName: $("#displayName") ? $("#displayName").value.trim() : undefined
             });
+            applyDisplayName();
             $("#headerShopName").textContent = state.settings.shopName || "My Shop";
             setMessage("#settingsMessage", "Settings saved successfully.", true);
             renderAll();
@@ -1302,17 +1323,50 @@ function renderHelpPage() {
 // 14. START / STOP (controlled by auth.js)
 // ==========================================
 
+function displayName() {
+    return (state.settings && state.settings.displayName && state.settings.displayName.trim()) || "Admin";
+}
+
+function applyDisplayName() {
+    setText("#welcomeName", displayName());
+    setText("#headerUser", displayName().toUpperCase());
+}
+
 function applySession(session) {
-    const name = ((session.user && session.user.fullName) || "").split(" ")[0] || "Admin";
-    setText("#welcomeName", name);
-    setText("#headerUser", name);
-    $("#headerShopName").textContent = (session.business && session.business.name) || "My Shop";
+    applyDisplayName();
+    $("#headerShopName").textContent = state.demo ? "Demo Shop (sample data)" : ((session.business && session.business.name) || "My Shop");
+}
+
+/** Explore mode: never-paid accounts browse a sample shop; expired accounts browse their own records. Both read-only. */
+function renderExploreBanner() {
+    const banner = $("#exploreBanner");
+    document.body.classList.toggle("explore-mode", state.explore);
+    if (!banner) return;
+    banner.innerHTML = "";
+    banner.hidden = !state.explore;
+    if (!state.explore) return;
+    const lead = document.createElement("strong");
+    lead.textContent = state.demo ? "You're exploring a demo shop." : "Your subscription has expired.";
+    const rest = document.createTextNode(state.demo
+        ? " It has sample data so you can look around and ask the assistant. Saving, selling and editing are switched off until you subscribe."
+        : " You can still view your records and ask the assistant, but changes are switched off until you renew.");
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "primary-btn";
+    button.textContent = state.demo ? "Subscribe to unlock" : "Renew subscription";
+    button.addEventListener("click", () => window.ShopWebAuth && window.ShopWebAuth.showSubscription());
+    banner.append(lead, rest, button);
 }
 
 async function startApp(session) {
     state.session = session;
     state.ready = false;
+    const sub = session.subscription || {};
+    state.explore = !sub.active;
+    state.demo = !!sub.demo;
+    renderExploreBanner();
     applySession(session);
+    if (!$("#expenseDate").value) $("#expenseDate").value = todayISO();
     navigate("dashboard", { refresh: false, updateHash: false });
     await loadEverything();
     const hash = location.hash.slice(1);
@@ -1320,26 +1374,30 @@ async function startApp(session) {
 }
 
 function resetApp() {
+    const safely = action => { try { action(); } catch (error) { console.warn("ShopWeb reset step skipped:", error.message); } };
     state.session = null;
     state.ready = false;
+    state.explore = false;
+    state.demo = false;
+    safely(renderExploreBanner);
     Object.assign(state, { products: [], movements: [], sales: [], customers: [], employees: [], expenses: [], receivables: [], dashboard: null, allTime: null, report: null });
-    state.settings = { shopName: "My Shop", shopPhone: "", shopLocation: "", currency: "KSh" };
+    state.settings = { shopName: "My Shop", shopPhone: "", shopLocation: "", currency: "KSh", displayName: "Admin" };
     cart = []; cartSaleNumber = null; lastSale = null;
     productIntelligenceRequest++;
-    if (weeklyChart) { weeklyChart.destroy(); weeklyChart = null; }
-    $("#modalRoot").innerHTML = "";
-    showAppBanner("");
-    document.querySelectorAll("#appContent form").forEach(form => form.reset());
-    document.querySelectorAll("#appContent tbody").forEach(body => { body.innerHTML = ""; });
-    ["#dashboardLowStock", "#dashboardRecentSales"].forEach(selector => { $(selector).textContent = ""; });
-    document.querySelectorAll("#appContent [id$='Message']").forEach(element => { element.textContent = ""; });
-    $("#productForm").classList.add("hidden");
-    const health = $("#businessHealthInsights");
-    if (health) health.innerHTML = "";
-    const receipt = $("#printReceiptBtn");
-    if (receipt) receipt.classList.add("hidden");
-    history.replaceState(null, "", location.pathname);
-    navigate("dashboard", { refresh: false, updateHash: false });
+    safely(() => { if (weeklyChart) { weeklyChart.destroy(); weeklyChart = null; } });
+    safely(() => { const modal = $("#modalRoot"); if (modal) modal.innerHTML = ""; });
+    safely(() => showAppBanner(""));
+    safely(() => document.querySelectorAll("#appContent form").forEach(form => form.reset()));
+    safely(() => { const date = $("#expenseDate"); if (date) date.value = todayISO(); });   // form.reset() blanked it
+    safely(() => document.querySelectorAll("#appContent tbody").forEach(body => { body.innerHTML = ""; }));
+    safely(() => ["#dashboardLowStock", "#dashboardRecentSales"].forEach(selector => { const e = $(selector); if (e) e.textContent = ""; }));
+    safely(() => document.querySelectorAll("#appContent [id$='Message']").forEach(element => { element.textContent = ""; }));
+    safely(() => { const form = $("#productForm"); if (form) form.classList.add("hidden"); });
+    safely(() => { const health = $("#businessHealthInsights"); if (health) health.innerHTML = ""; });
+    safely(() => { const receipt = $("#printReceiptBtn"); if (receipt) receipt.classList.add("hidden"); });
+    safely(applyDisplayName);
+    safely(() => history.replaceState(null, "", location.pathname));
+    safely(() => navigate("dashboard", { refresh: false, updateHash: false }));
 }
 
-window.ShopWebApp = Object.freeze({ start: startApp, reset: resetApp, navigate, state: () => state });
+window.ShopWebApp = Object.freeze({ start: startApp, reset: resetApp, navigate, state: () => state, displayName });
