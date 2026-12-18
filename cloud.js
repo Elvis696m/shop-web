@@ -4,7 +4,7 @@
 // Single place for the API address, the session token, timeouts and 401/402 handling.
 (function () {
     // Set window.SHOPWEB_API_URL before this script to point at another server.
-    const API_BASE_URL = (window.SHOPWEB_API_URL || "https://shopweb-api-biut.onrender.com").replace(/\/+$/, "");
+    const API_BASE_URL = (window.SHOPWEB_API_URL || "https://api.shopweb.co.ke").replace(/\/+$/, "");
     const TOKEN_KEY = "shopWebAccessToken";
     const TIMEOUT_MS = 45000;          // Render free instances can take ~30-50 s to wake up
     const SLOW_AFTER_MS = 6000;
