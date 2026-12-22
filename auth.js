@@ -8,6 +8,9 @@
     const screens = { auth: $("#authScreen"), subscription: $("#subscriptionScreen") };
     const forms = { login: $("#loginForm"), register: $("#registerForm"), forgot: $("#forgotForm"), reset: $("#resetForm") };
     const banner = $("#serverBanner");
+    // Optional page elements: if one is missing from index.html, skip it instead of crashing the whole script
+    // (a crash here used to stop the logout button and the "stay signed in" check from ever being set up).
+    const on = (selector, event, handler) => { const element = $(selector); if (element) element.addEventListener(event, handler); };
 
     let session = null;
     let pollTimer = null;
@@ -187,12 +190,15 @@
     function showSubscription(payload) {
         const sub = payload.subscription || {};
         showScreen("subscription");
-        const label = sub.status === "expired" ? "Your ShopWeb subscription has expired." : "Activate your ShopWeb subscription.";
+        const label = sub.status === "expired" ? "Your ShopWeb subscription has expired."
+            : sub.status === "free_ended" ? "The free period has ended. Subscribe to keep adding and editing your records."
+            : "Activate your ShopWeb subscription.";
         $("#subStatus").textContent = label;
         $("#subPrice").textContent = `KSh ${Number(sub.amountKES || 300).toLocaleString("en-KE")} per month`;
         say("#subMessage", "");
         $("#subPayBtn").disabled = false;
-        $("#subBackBtn").hidden = false;
+        const back = $("#subBackBtn");
+        if (back) back.hidden = false;
     }
 
     $("#subPayBtn").addEventListener("click", async () => {
@@ -245,7 +251,7 @@
     });
 
     $("#subLogoutBtn").addEventListener("click", () => logout());
-    $("#subBackBtn").addEventListener("click", () => { clearTimeout(pollTimer); showScreen("app"); });
+    on("#subBackBtn", "click", () => { clearTimeout(pollTimer); showScreen("app"); });
 
     // ---------------------------------------------------------------- logout buttons and account settings
     // One listener on the document: works for every logout button, however the page was built or re-rendered.
@@ -301,7 +307,21 @@
         return missing;
     }
 
+    // "Free until 28 February 2027 · From 1 March: KSh 300/month" on the sign-in screen (the date comes from the server)
+    async function showFreeNotice() {
+        const notice = $("#freeNotice");
+        if (!notice || !cloud || !cloud.publicConfig) return;
+        try {
+            const config = await cloud.publicConfig();
+            if (!config.freeActive || !config.freeUntil) return;
+            const format = iso => new Date(`${iso}T12:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+            notice.textContent = `Free until ${format(config.freeUntil)} · From ${format(config.billingStarts)}: KSh ${Number(config.priceKES).toLocaleString("en-KE")} per month`;
+            notice.hidden = false;
+        } catch (error) { /* purely informational: never get in the way of signing in */ }
+    }
+
     async function start() {
+        showFreeNotice();
         const missing = missingPieces();
         if (missing.length) {
             console.error("ShopWeb: these files did not load before auth.js:", missing.join(", "));
