@@ -92,6 +92,7 @@
         logout: () => request("/api/auth/logout", send("POST", {})),
         changePassword: body => request("/api/auth/change-password", send("POST", body)),
         me: () => request("/api/me"),
+        publicConfig: () => request("/api/config", {}, { auth: false }),
 
         // subscription
         subscription: () => request("/api/subscription"),
