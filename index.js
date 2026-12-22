@@ -12,7 +12,7 @@
 const $ = selector => document.querySelector(selector);
 
 const state = {
-    ready: false, session: null, explore: false, demo: false,
+    ready: false, session: null, explore: false, demo: false, subStatus: "",
     products: [], movements: [], sales: [], customers: [], employees: [], expenses: [],
     receivables: [], dashboard: null, allTime: null, settings: { shopName: "My Shop", shopPhone: "", shopLocation: "", currency: "KSh", displayName: "Admin" },
     report: null
@@ -142,10 +142,16 @@ function showAppBanner(text, retry, label = "Retry") {
     }
 }
 
+let slowBannerShown = false;
 window.addEventListener("shopweb:slow", event => {
     if (!state.session) return;
-    if (event.detail) showAppBanner("Waiting for the ShopWeb server… this can take up to a minute after a quiet period.");
-    else if (state.ready) showAppBanner("");
+    if (event.detail) {
+        slowBannerShown = true;
+        showAppBanner("Waiting for the ShopWeb server… this can take up to a minute after a quiet period.");
+    } else if (slowBannerShown) {      // always clear OUR banner when the wait ends, even if the first load is still finishing
+        slowBannerShown = false;
+        showAppBanner("");
+    }
 });
 
 // ---- generic modal dialog (replaces prompt()) ----
@@ -273,6 +279,7 @@ async function loadEverything() {
     showAppBanner("");
     const failures = await load(Object.keys(loaders));
     state.ready = failures.length === 0;
+    if (slowBannerShown) { slowBannerShown = false; showAppBanner(""); }     // never leave "waiting for the server" on screen after the data arrived
     reportLoadFailures(failures, loadEverything);
     renderAll();
     if (state.ready) loadProductIntelligence();
@@ -282,7 +289,8 @@ async function loadEverything() {
 function writesBlocked(messageSelector) {
     if (!state.explore) return false;
     const text = state.demo ? "This is a demo, so saving is switched off. Subscribe to start your own shop."
-                            : "Your subscription has expired, so changes are switched off. Renew to continue.";
+        : state.subStatus === "free_ended" ? "The free period has ended, so changes are switched off. Subscribe to continue."
+        : "Your subscription has expired, so changes are switched off. Renew to continue.";
     if (messageSelector) setMessage(messageSelector, text);
     else showAppBanner(text, () => window.ShopWebAuth && window.ShopWebAuth.showSubscription(), state.demo ? "Subscribe" : "Renew");
     return true;
@@ -1350,16 +1358,33 @@ function renderExploreBanner() {
     banner.hidden = !state.explore;
     if (!state.explore) return;
     const lead = document.createElement("strong");
-    lead.textContent = state.demo ? "You're exploring a demo shop." : "Your subscription has expired.";
+    const ended = state.subStatus === "free_ended";
+    lead.textContent = state.demo ? "You're exploring a demo shop." : ended ? "The free period has ended." : "Your subscription has expired.";
     const rest = document.createTextNode(state.demo
         ? " It has sample data so you can look around and ask the assistant. Saving, selling and editing are switched off until you subscribe."
+        : ended ? " Your records are safe. You can still view them and ask the assistant, but adding and editing are switched off until you subscribe."
         : " You can still view your records and ask the assistant, but changes are switched off until you renew.");
     const button = document.createElement("button");
     button.type = "button";
     button.className = "primary-btn";
-    button.textContent = state.demo ? "Subscribe to unlock" : "Renew subscription";
+    button.textContent = state.demo ? "Subscribe to unlock" : ended ? "Subscribe" : "Renew subscription";
     button.addEventListener("click", () => window.ShopWebAuth && window.ShopWebAuth.showSubscription());
     banner.append(lead, rest, button);
+}
+
+function longDate(iso) {
+    const d = new Date(`${iso}T12:00:00`);
+    return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+}
+
+/** "Free until 28 February 2027. From 1 March 2027: KSh 300 per month." (only while the free period is running) */
+function renderFreeBanner() {
+    const banner = $("#freeBanner");
+    if (!banner) return;
+    const sub = (state.session && state.session.subscription) || {};
+    banner.hidden = !(sub.free && sub.freeUntil);
+    if (banner.hidden) { banner.textContent = ""; return; }
+    banner.textContent = `ShopWeb is free until ${longDate(sub.freeUntil)}. From ${longDate(sub.billingStarts)} it costs KSh ${Number(sub.amountKES || 300).toLocaleString("en-KE")} per month. Your records stay safe either way.`;
 }
 
 async function startApp(session) {
@@ -1368,7 +1393,9 @@ async function startApp(session) {
     const sub = session.subscription || {};
     state.explore = !sub.active;
     state.demo = !!sub.demo;
+    state.subStatus = sub.status || "";
     renderExploreBanner();
+    renderFreeBanner();
     applySession(session);
     if (!$("#expenseDate").value) $("#expenseDate").value = todayISO();
     navigate("dashboard", { refresh: false, updateHash: false });
@@ -1383,7 +1410,9 @@ function resetApp() {
     state.ready = false;
     state.explore = false;
     state.demo = false;
+    state.subStatus = "";
     safely(renderExploreBanner);
+    safely(renderFreeBanner);
     Object.assign(state, { products: [], movements: [], sales: [], customers: [], employees: [], expenses: [], receivables: [], dashboard: null, allTime: null, report: null });
     state.settings = { shopName: "My Shop", shopPhone: "", shopLocation: "", currency: "KSh", displayName: "Admin" };
     cart = []; cartSaleNumber = null; lastSale = null;
